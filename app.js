@@ -17,7 +17,7 @@ const scoreColor = s => s >= 70 ? '#3DBE7A' : s >= 45 ? '#F2B33D' : '#E25B4B';
 const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
 /* ============================== ajustes ============================== */
-const S = Object.assign({ mode: 'depth', step: 0, hl: 0, limit: 0, rmin: 8, rmax: 13, ex: 8, opa: 90, base: 'pnoa', orto: true, hd: true, ban: true, curves: true, cotas: true, places: true, tideCorr: true, acc: false, ideal: false, sea: false, wind: false, hs: true, strip: false, cross: false, unit: 'kn', legal: true, d3: true, zone: 0, port: '3', fish: 'sub', drop: false, dropMin: 4, fondo: false, pecios: false, vertidos: false, per: {} }, store.get('fondo.ajustes4', store.get('fondo.ajustes', {})));
+const S = Object.assign({ mode: 'depth', step: 0, hl: 0, limit: 0, rmin: 8, rmax: 13, ex: 8, opa: 90, base: 'pnoa', orto: true, hd: true, ban: true, curves: true, cotas: true, places: true, tideCorr: true, acc: false, ideal: false, sea: false, wind: false, hs: true, strip: false, cross: false, unit: 'kn', legal: true, d3: true, zone: 0, port: '3', fish: 'sub', drop: false, dropMin: 4, fondo: false, habitat: false, praderas: false, obs: false, pecios: false, vertidos: false, per: {} }, store.get('fondo.ajustes4', store.get('fondo.ajustes', {})));
 if (!store.get('fondo.ajustes4', null)) Object.assign(S, { base: 'pnoa', orto: true, limit: 0, wind: false, opa: 90 });
 const save = () => store.set('fondo.ajustes4', S);
 /* modo de pesca: cada uno recuerda qué capas tenía encendidas */
@@ -33,7 +33,7 @@ let meta, E, W, H;
 /* versión privada: el fondo detallado viaja cifrado (cifrar.py) y solo se abre con la contraseña.
    En el dispositivo se guarda la clave derivada, no exportable; nunca la contraseña. */
 const PV = {
-  url: 'privado.bin?v=5148459e4c', on: false, fallo: '',
+  url: 'privado.bin?v=b59d0e5697', on: false, fallo: '',
   db: () => new Promise((ok, no) => { const q = indexedDB.open('marea-privada', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }),
   async kv(modo, f) { const d = await PV.db(); try { return await new Promise((ok, no) => { const t = d.transaction('k', modo), q = f(t.objectStore('k')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } },
   leer: () => PV.kv('readonly', s => s.get('clave')),
@@ -85,6 +85,43 @@ let FOND = null, PTS = { pecios: [], vertidos: [] };
 try { const f = await (await fetch('fondo.json')).json(), A = new Uint8Array(f.w * f.h); let i = 0; for (let k = 0; k < f.r.length; k += 2) { A.fill(f.r[k], i, i + f.r[k + 1]); i += f.r[k + 1]; } FOND = { w: f.w, h: f.h, A }; } catch (e) { }
 try { PTS = await (await fetch('puntos.json')).json(); } catch (e) { }
 const FONDOS = [null, ['#8E6BB8', 'Fango'], ['#F4DC7A', 'Arena'], ['#F08A3C', 'Grava o arena gruesa'], ['#4FB58A', 'Mezcla'], ['#C8402F', 'Roca']];
+/* hábitats, praderas y observaciones de especies. Se generan con capas_habitat.py; praderas y registros CC BY-NC solo van en la versión privada */
+let HAB = null, OBS = { sp: [], o: [] };
+try { const f = await (await fetch('habitat.json')).json(), A = new Uint8Array(f.w * f.h); let i = 0; for (let k = 0; k < f.r.length; k += 2) { A.fill(f.r[k], i, i + f.r[k + 1]); i += f.r[k + 1]; } HAB = { w: f.w, h: f.h, A }; } catch (e) { }
+try { OBS = await (await fetch('obs.json')).json(); if (meta.obs) OBS.o = OBS.o.concat(meta.obs); } catch (e) { }
+const PRAD = meta.praderas || null;
+const HABS = [null, ['#C8402F', 'Roca con luz: puede tener algas'], ['#7A4A3A', 'Roca profunda'], ['#F4DC7A', 'Arena'], ['#F08A3C', 'Grava o arena gruesa'], ['#4F9FB5', 'Mezcla'], ['#8E6BB8', 'Fango']];
+const habEn = (x, y) => HAB ? HAB.A[Math.floor((y + 0.5) / H * HAB.h) * HAB.w + Math.floor((x + 0.5) / W * HAB.w)] : 0;
+const enAnillo = (r, x, y) => { let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; return d; };
+const praderaEn = (x, y) => PRAD && PRAD.features.find(f => f.geometry.coordinates.some(p => enAnillo(p[0], x, y) && !p.slice(1).some(r => enAnillo(r, x, y))));
+/* especies por hábitat (1-6 como HABS, 7 pradera) y profundidad en metros. Hábitat y profundidad mínima y máxima: resumen propio de FishBase y SeaLifeBase;
+   última cifra: hasta dónde se hace la mayor parte de las capturas en Galicia (Atlas da frota de baixura, 2000-2018) */
+const ESP = [['Maragota', '12', 2, 30, 20], ['Porredana', '17', 1, 30], ['Sargo', '12', 0, 50, 20], ['Mojarra', '123', 0, 50], ['Dorada', '37', 1, 30], ['Abadejo', '12', 0, 100, 20], ['Faneca', '1236', 3, 100, 100], ['Congrio', '123', 0, 200, 40], ['Pez ballesta', '12', 0, 55],
+  ['Salmonete', '23456', 5, 100, 20], ['Lenguado', '36', 0, 90, 90], ['Rodaballo', '1235', 0, 80, 80], ['Rémol', '35', 5, 50], ['Chopa', '1237', 5, 200], ['Cabrilla', '1236', 5, 200], ['Pulpo', '1236', 0, 150, 30], ['Sepia', '36', 0, 200, 20], ['Centolla', '12347', 0, 100, 30], ['Nécora', '1236', 0, 40, 20], ['Lubina', '123456', 0, 100, 30]];
+const probables = (h, d) => { const l = ESP.filter(e => e[1].includes(h) && d >= e[2] && d <= e[3]).sort((a, b) => a[1].length - b[1].length), n = f => l.filter(f).map(e => e[0]); return [n(e => !e[4] || d <= e[4]), n(e => e[4] && d > e[4])]; };
+/* pesca artesanal: cuadros de 5 km del Atlas da frota de baixura (Xunta de Galicia). Se genera con capas_atlas.py */
+let PES = null; try { PES = await (await fetch('pesca.json')).json(); } catch (e) { }
+const PESC = [null, '#FFE98A', '#FF9F43', '#E8437A', '#7B1FA2'], pesN = v => String(v).replace(/\B(?=(\d{3})+$)/g, '.');
+const pesK = () => PES && PES.c[S.pesK] ? S.pesK : 'lubina';
+const pesCel = (lon, lat) => { const x = lon + 8.8, y = lat - 42.15, f = c => Math.floor(c[0] + c[1] * x + c[2] * y + c[3] * x * x + c[4] * x * y + c[5] * y * y), i = f(PES.ci), j = f(PES.cj); return i < 0 || j < 0 || i >= PES.ni || j >= PES.nj ? -1 : j * PES.ni + i; };
+const pesTxt = (c, v) => v === 1 ? `Hasta ${pesN(c[2][0])}` : `${pesN(c[2][v - 2] + 1)} a ${pesN(c[2][v - 1])}`;
+const pesUd = c => c[1] === 'a' ? 'lances' : 'ejemplares';
+function pesHtml(lon, lat) {
+  if (!S.pesca || !PES) return ''; const q = pesCel(lon, lat); if (q < 0) return '';
+  const c = PES.c[pesK()], v = +c[3][q], top = Object.values(PES.c).filter(o => o !== c && o[1] === 'e' && +o[3][q] >= 3).sort((a, b) => b[3][q] - a[3][q]).map(o => o[0]);
+  return `<p><b>${c[0]}:</b> ${v ? `${pesTxt(c, v).toLowerCase()} ${pesUd(c)} registrados en este cuadro de 5 km` : 'sin registros en este cuadro de 5 km'}.</p>${top.length ? `<p><b>Otras especies con muchos registros aquí:</b> ${top.join(', ')}.</p>` : ''}<p><i>Barcos profesionales, 2000 a 2018. No señala un punto concreto.</i></p>`;
+}
+const MESC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function obsCerca(lon, lat, max = 500) { // la más próxima de cada especie
+  const c = Math.cos(lat * RAD) * 111320, v = new Map();
+  for (const o of OBS.o) { const d = Math.hypot((o[1] - lon) * c, (o[2] - lat) * 111195); if (d <= max && !(v.has(o[0]) && v.get(o[0]).d <= d)) v.set(o[0], { d, o }); }
+  return [...v.values()].sort((a, b) => a.d - b.d).slice(0, 6);
+}
+function vidaHtml(lon, lat, e, x, y) {
+  const pr = praderaEn(lon, lat), h = e < 0 ? habEn(x, y) : 0, ob = obsCerca(lon, lat), pe = e < 0 ? pesHtml(lon, lat) : ''; if (!pr && !h && !ob.length && !pe) return '';
+  const l = pr || h ? probables(pr ? '7' : String(h), Math.max(0, -e)) : [[], []];
+  return `<details class="vida"${S.habitat || S.praderas || S.obs || S.pesca ? ' open' : ''}><summary>Hábitat y especies</summary><div>${pe}${pr ? `<p><b>Pradera de zostera</b> (${esc(pr.properties.e)}${pr.properties.y ? ', dato de ' + esc(pr.properties.y) : ''}). Hábitat protegido: no fondees encima.</p>` : h ? `<p>${HABS[h][1]} <i>(modelo de 100 m)</i></p>` : ''}${l[0].length ? `<p><b>Probables:</b> ${l[0].join(', ')}.</p>` : ''}${l[1].length ? `<p><b>Menos habituales a esta profundidad:</b> ${l[1].join(', ')}.</p>` : ''}${l[0].length || l[1].length ? '<p><i>Por hábitat y profundidad; cambian con la época. No indica si está permitido capturarlas.</i></p>' : ''}${ob.length ? `<p><b>Vistas a menos de 500 m:</b></p><ul>${ob.map(({ d, o }) => { const [a, m] = o[3].split('-'); return `<li><a href="https://www.gbif.org/occurrence/${+o[4]}" target="_blank" rel="noopener">${esc(OBS.sp[o[0]])}</a>, ${m ? MESC[m - 1] + ' ' : ''}${esc(a)}, a ${Math.round(d / 10) * 10} m</li>`; }).join('')}</ul>` : ''}</div></details>`;
+}
 const fondoEn = (x, y) => FOND ? FOND.A[Math.floor((y + 0.5) / H * FOND.h) * FOND.w + Math.floor((x + 0.5) / W * FOND.w)] : 0;
 
 const R = 6378137, RAD = Math.PI / 180;
@@ -148,7 +185,7 @@ const dropRows = () => dropLv().map((v, i) => [rgb(DROPC[i]), `${nf(v, v % 1 ? 1
 function legend() {
   const [t, u, ticks] = LEG[S.mode], st = RAMP[S.mode], a = st[0][0], b = st[st.length - 1][0];
   const g = st.map(([v, c]) => `rgb(${c.map(Math.round)}) ${((v - a) / (b - a) * 100).toFixed(0)}%`).join(',');
-  $('legend').innerHTML = `<b><span>${t}</span><span>${u}</span></b><div class="bar" style="background:linear-gradient(90deg,${g})"></div><div class="tk">${ticks.map(x => `<span>${x}</span>`).join('')}</div><div class="cv" id="cvTxt"></div>${isCana() && S.drop ? `<div class="dl"><b><span>Veriles</span><span>caída en 100 m</span></b>${lgs(dropRows())}</div>` : ''}`;
+  $('legend').innerHTML = `<b><span>${t}</span><span>${u}</span></b><div class="bar" style="background:linear-gradient(90deg,${g})"></div><div class="tk">${ticks.map(x => `<span>${x}</span>`).join('')}</div><div class="cv" id="cvTxt"></div>${isCana() && S.drop ? `<div class="dl"><b><span>Veriles</span><span>caída en 100 m</span></b>${lgs(dropRows())}</div>` : ''}${S.pesca && PES ? `<div class="dl"><b><span>${PES.c[pesK()][0]}</span><span>${pesUd(PES.c[pesK()])}</span></b>${lgs(pesRows())}</div>` : ''}`;
   $('modeBar').innerHTML = `<div class="bar" style="background:linear-gradient(90deg,${g})"></div><div class="tk">${ticks.map(x => `<span>${x} ${u}</span>`).join('')}</div>`;
   $('modeNote').textContent = NOTES[S.mode];
   updCvTxt();
@@ -196,7 +233,9 @@ const map = new maplibregl.Map({
       ov: { type: 'image', url: EMPTY, coordinates: COORDS },
       ideal: { type: 'image', url: EMPTY, coordinates: COORDS },
       drop: { type: 'image', url: EMPTY, coordinates: COORDS },
-      fondo: { type: 'image', url: EMPTY, coordinates: COORDS },
+      fondo: { type: 'image', url: EMPTY, coordinates: COORDS }, habitat: { type: 'image', url: EMPTY, coordinates: COORDS }, pesca: { type: 'image', url: EMPTY, coordinates: COORDS },
+      praderas: { type: 'geojson', data: PRAD || { type: 'FeatureCollection', features: [] } },
+      obs: { type: 'geojson', data: { type: 'FeatureCollection', features: OBS.o.map(o => ({ type: 'Feature', properties: { a: OBS.sp[o[0]].startsWith('Alga') ? 1 : 0 }, geometry: { type: 'Point', coordinates: [o[1], o[2]] } })) } },
       cont: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       prof: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       track: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -211,12 +250,16 @@ const map = new maplibregl.Map({
       { id: 'ov', type: 'raster', source: 'ov', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'hs', type: 'hillshade', source: 'hs', paint: { 'hillshade-exaggeration': 0.7, 'hillshade-shadow-color': '#081620', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#203040' } },
       { id: 'fondo', type: 'raster', source: 'fondo', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.6 } },
+      { id: 'habitat', type: 'raster', source: 'habitat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.6 } },
+      { id: 'pesca', type: 'raster', source: 'pesca', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.75 } },
+      { id: 'praderas', type: 'fill', source: 'praderas', layout: { visibility: 'none' }, paint: { 'fill-color': '#39D353', 'fill-opacity': 0.75, 'fill-outline-color': '#0B3D14' } },
       { id: 'ideal', type: 'raster', source: 'ideal', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.75 } },
       { id: 'drop', type: 'raster', source: 'drop', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'cont', type: 'line', source: 'cont', paint: { 'line-color': ['case', ['get', 'major'], 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0.42)'], 'line-width': ['case', ['get', 'major'], 1.3, 0.7] } },
       { id: 'banl-r', type: 'line', source: 'banl', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#E8335F', 'line-width': 3.2 } },
       { id: 'banl-w', type: 'line', source: 'banl', paint: { 'line-color': '#ffffff', 'line-width': 1.4, 'line-dasharray': [2, 2.2] } },
       { id: 'banl-p', type: 'circle', source: 'banl', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#E8335F', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } },
+      { id: 'obs', type: 'circle', source: 'obs', layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 6], 'circle-color': ['match', ['get', 'a'], 1, '#39D353', '#FFB547'], 'circle-stroke-color': '#0A1E2E', 'circle-stroke-width': 1.2 } },
       { id: 'seamark', type: 'raster', source: 'seamark', layout: { visibility: 'none' } },
       { id: 'track', type: 'line', source: 'track', paint: { 'line-color': ['get', 'c'], 'line-width': 3 } },
       { id: 'prof', type: 'line', source: 'prof', paint: { 'line-color': '#FFB547', 'line-width': 3, 'line-dasharray': [2, 1] } }
@@ -299,18 +342,38 @@ function drawDrop() {
 }
 
 /* ============================== tipo de fondo, pecios y vertidos ============================== */
-let fondoListo = false;
-function showFondo() {
-  const on = S.fondo && !!FOND;
-  map.setLayoutProperty('fondo', 'visibility', on ? 'visible' : 'none');
-  if (!on || fondoListo) return;
-  fondoListo = true;
+const listo = {};
+function showFondo(id = 'fondo', dat = FOND, cls = FONDOS, en = fondoEn) {
+  const on = S[id] && !!dat;
+  map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  if (!on || listo[id]) return;
+  listo[id] = true;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), p = im.data, col = FONDOS.map(f => f && [1, 3, 5].map(i => parseInt(f[0].slice(i, i + 2), 16)));
-  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) { const c = E[k] < 0 ? col[fondoEn(x, y)] : null; if (c) { const o = k * 4; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = 255; } }
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), p = im.data, col = cls.map(f => f && [1, 3, 5].map(i => parseInt(f[0].slice(i, i + 2), 16)));
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) { const c = E[k] < 0 ? col[en(x, y)] : null; if (c) { const o = k * 4; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = 255; } }
   ctx.putImageData(im, 0, 0);
-  cv.toBlob(bl => map.getSource('fondo').updateImage({ url: URL.createObjectURL(bl), coordinates: COORDS }));
+  cv.toBlob(bl => map.getSource(id).updateImage({ url: URL.createObjectURL(bl), coordinates: COORDS }));
 }
+const showHab = () => showFondo('habitat', HAB, HABS, habEn);
+let pesUrl = null, pesDib = '', pesIdx = null;
+function showPesca() {
+  const on = S.pesca && !!PES, k = pesK(); map.setLayoutProperty('pesca', 'visibility', on ? 'visible' : 'none');
+  if (!on || pesDib === k) return; pesDib = k;
+  const n = Math.ceil(W / 900), w = Math.floor(W / n), h = Math.floor(H / n), g = PES.c[k][3];
+  if (!pesIdx) { pesIdx = new Int16Array(w * h); const lo = Array.from({ length: w }, (_, x) => edgeLon((x + 0.5) * W / w)); for (let y = 0, o = 0; y < h; y++) { const la = edgeLat((y + 0.5) * H / h); for (let x = 0; x < w; x++, o++) pesIdx[o] = E[Math.floor((y + 0.5) * H / h) * W + Math.floor((x + 0.5) * W / w)] < 0 ? pesCel(lo[x], la) : -1; } }
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(w, h), p = im.data, col = PESC.map(c => c && [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) {
+    const q = pesIdx[o]; if (q < 0) continue; const c = col[g[q]], b = (x + 1 < w && pesIdx[o + 1] >= 0 && pesIdx[o + 1] !== q) || (y + 1 < h && pesIdx[o + w] >= 0 && pesIdx[o + w] !== q);
+    if (b) { p[o * 4] = p[o * 4 + 1] = p[o * 4 + 2] = 255; p[o * 4 + 3] = 170; } else if (c) { p[o * 4] = c[0]; p[o * 4 + 1] = c[1]; p[o * 4 + 2] = c[2]; p[o * 4 + 3] = 255; }
+  }
+  ctx.putImageData(im, 0, 0);
+  cv.toBlob(bl => { if (pesDib !== k) return; const u = URL.createObjectURL(bl), old = pesUrl; pesUrl = u; map.getSource('pesca').updateImage({ url: u, coordinates: COORDS }); if (old) setTimeout(() => URL.revokeObjectURL(old), 4000); });
+}
+const pesRows = () => [1, 2, 3, 4].map(v => [PESC[v], pesTxt(PES.c[pesK()], v)]);
+const pesSel = () => { const o = g => Object.entries(PES.c).filter(([, c]) => c[1] === g).map(([k, c]) => `<option value="${k}"${k === pesK() ? ' selected' : ''}>${c[0]}</option>`).join(''); return `<select id="pesSel" aria-label="Especie o arte de pesca"><optgroup label="Capturas por especie">${o('e')}</optgroup><optgroup label="Dónde faena cada arte">${o('a')}</optgroup></select>`; };
+$('checks').addEventListener('change', e => { if (e.target.id !== 'pesSel') return; S.pesK = e.target.value; save(); paintChecks(); legend(); showPesca(); });
+const showVec = id => map.setLayoutProperty(id, 'visibility', S[id] ? 'visible' : 'none');
 const puntoMk = (cls, q, html) => {
   const el = document.createElement('button'); el.className = 'pt ' + cls; el.setAttribute('aria-label', q.n || 'Pecio sin nombre');
   el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({ offset: 10 }).setLngLat([q.lon, q.lat]).setHTML(html).addTo(map); };
@@ -408,10 +471,17 @@ map.on('click', ev => {
   const div = document.createElement('div');
   div.innerHTML = isNaN(e) ? 'Fuera de la zona' : e >= 0 ? `<b>Tierra · ${nf0(e)} m</b>` : `<b>Profundidad carta ${nf(-e)} m</b>${t != null ? `<br>Ahora con marea: ${nf(-e + t)} m` : ''}${inG ? `<br>Pendiente ${nf0(SLOPE[k])}° · relieve local ${BPI[k] >= 0 ? '+' : ''}${nf(BPI[k])} m` : ''}${inG && fondoEn(fx, fy) ? `<br>Fondo: ${FONDOS[fondoEn(fx, fy)][1].toLowerCase()} (mapa general)` : ''}${inG && isCana() ? `<br>Veril: cambia ${nf(DROP[k])} m en 100 m` : ''}`;
   const bz = !isNaN(e) && e < 0 && banAt(lng, lat); if (bz) div.innerHTML += `<br><span class="bz">Zona prohibida · ${esc(bz.n)}</span>`;
+  if (!isNaN(e) && inG) div.innerHTML += vidaHtml(lng, lat, e, fx, fy);
   div.innerHTML += `<br><span style="color:var(--mute)">${lat.toFixed(5)}, ${lng.toFixed(5)}</span><br>`;
   const inp = document.createElement('input'); inp.className = 'mkname'; inp.placeholder = 'Nombre (opcional)'; inp.setAttribute('aria-label', 'Nombre de la marca'); div.appendChild(inp);
   const btn = document.createElement('button'); btn.textContent = 'Guardar marca'; btn.onclick = () => { addMark(lat, lng, 'mapa', inp.value.trim()); pop.remove(); }; div.appendChild(btn);
   const pop = new maplibregl.Popup({ offset: 8 }).setLngLat(ev.lngLat).setDOMContent(div).addTo(map);
+  const vd = div.querySelector('.vida'); if (!vd) return;
+  /* con la ficha desplegada, el mapa se mueve lo justo para que se lea entera entre los paneles */
+  const encajar = otra => { if (!vd.open || !pop.isOpen()) return; const r = pop.getElement().getBoundingClientRect(), tope = 116, base = innerHeight - 104, dy = r.top < tope ? r.top - tope : r.bottom > base ? Math.min(r.bottom - base, r.top - tope) : 0, dx = r.left < 8 ? r.left - 8 : r.right > innerWidth - 66 ? Math.min(r.right - innerWidth + 66, r.left - 8) : 0; if (Math.abs(dy) + Math.abs(dx) > 2) { if (otra) map.once('moveend', () => encajar(false)); map.panBy([dx, dy], { duration: 250 }); } };
+  const ver = () => { document.body.classList.toggle('ficha', vd.open); if (vd.open) { const c = vd.lastElementChild; c.style.maxHeight = ''; const sobra = pop.getElement().offsetHeight - (innerHeight - 220); if (sobra > 0) c.style.maxHeight = Math.max(90, c.offsetHeight - sobra) + 'px'; } encajar(true); };
+  pop.on('close', () => setTimeout(() => { if (!document.querySelector('.vida[open]')) document.body.classList.remove('ficha'); }));
+  vd.addEventListener('toggle', ver); if (vd.open) ver();
 });
 map.on('contextmenu', ev => addMark(ev.lngLat.lat, ev.lngLat.lng, 'mapa'));
 
@@ -671,14 +741,15 @@ segs.forEach(([id, k, key, cast]) => $(id).addEventListener('click', e => {
   if (key === 'unit') { paintChecks(); strip(); drawWind(); if (isOpen('pSemana')) semanaFull(); }
 }));
 const WINDC = ['#9FE3B0', '#F2D35B', '#F2A33D', '#F0605A'];
-const CHECKS = [['fondo', 'Tipo de fondo', 'Mapa general del IGME: no señala piedras sueltas', () => [5, 2, 3, 4, 1].map(i => FONDOS[i])], ['pecios', 'Pecios', 'Barcos hundidos. Borde discontinuo: posición aproximada'], ['vertidos', 'Vertidos de depuradoras', 'Puntos de salida al mar o cerca de la costa'], ['drop', 'Veriles: caídas de profundidad', 'Donde el fondo baja mucho en pocos metros', () => dropRows(), 'cana'], ['hs', 'Sombreado del relieve', 'Luz rasante sobre tierra y fondo'], ['tideCorr', 'Corregir con la marea', 'Colores y lecturas con la marea de la hora elegida'], ['acc', 'Tu rango de buceo', 'Fondos dentro de tu rango a esa hora', () => [['#2EE6F0', `${S.rmin}–${S.rmax} m`]], 'sub'], ['ideal', 'Zona ideal del día', () => isCana() ? 'Abrigo de viento y ola, corriente y veriles cerca' : 'Abrigo de viento y ola, marea y corriente', () => [['#3DBE7A', 'Buena, 70 o más'], ['#F2B33D', 'Media, 45 a 69'], ['#E25B4B', 'Baja, menos de 45']]], ['wind', 'Flechas de viento', '', () => { const [a, b, c] = [8, 15, 22].map(v => wsTxt(v, false)), u = S.unit === 'kmh' ? 'km/h' : 'kn'; return [[WINDC[0], `Menos de ${a}`], [WINDC[1], `${a} a ${b}`], [WINDC[2], `${b} a ${c}`], [WINDC[3], `Más de ${c} ${u}`]]; }], ['sea', 'Balizas y luces', 'OpenSeaMap'], ['strip', 'Resumen del tiempo arriba', 'Viento, ola, marea y si se puede pescar'], ['cross', 'Cruz central con profundidad', '']];
+const CHECKS = [['fondo', 'Tipo de fondo', 'Mapa general del IGME: no señala piedras sueltas', () => [5, 2, 3, 4, 1].map(i => FONDOS[i])], ['habitat', 'Hábitat', 'Modelo europeo con celdas de 100 m: orienta, no confirma que haya algas', () => [1, 2, 3, 4, 5, 6].map(i => HABS[i])], ...(PRAD ? [['praderas', 'Praderas de zostera', 'Atlas del IEO, 2026. Hábitat protegido: no fondees encima', () => [['#39D353', 'Pradera']]]] : []), ...(PES ? [['pesca', 'Pesca artesanal', () => 'Atlas de la Xunta, 2000 a 2018. Cuadros de 5 km: orienta la zona, no el punto' + (S.pesca ? `. Número de ${pesUd(PES.c[pesK()])} registrados; en blanco, sin registros` : ''), () => S.pesca ? pesRows() : [], null, () => S.pesca ? pesSel() : '']] : []), ['obs', 'Especies observadas', () => `${OBS.o.length} avistamientos desde 2010. Donde no hay puntos puede que nadie haya mirado`, () => [['#FFB547', 'Peces y otros animales'], ['#39D353', 'Algas']]], ['pecios', 'Pecios', 'Barcos hundidos. Borde discontinuo: posición aproximada'], ['vertidos', 'Vertidos de depuradoras', 'Puntos de salida al mar o cerca de la costa'], ['drop', 'Veriles: caídas de profundidad', 'Donde el fondo baja mucho en pocos metros', () => dropRows(), 'cana'], ['hs', 'Sombreado del relieve', 'Luz rasante sobre tierra y fondo'], ['tideCorr', 'Corregir con la marea', 'Colores y lecturas con la marea de la hora elegida'], ['acc', 'Tu rango de buceo', 'Fondos dentro de tu rango a esa hora', () => [['#2EE6F0', `${S.rmin}–${S.rmax} m`]], 'sub'], ['ideal', 'Zona ideal del día', () => isCana() ? 'Abrigo de viento y ola, corriente y veriles cerca' : 'Abrigo de viento y ola, marea y corriente', () => [['#3DBE7A', 'Buena, 70 o más'], ['#F2B33D', 'Media, 45 a 69'], ['#E25B4B', 'Baja, menos de 45']]], ['wind', 'Flechas de viento', '', () => { const [a, b, c] = [8, 15, 22].map(v => wsTxt(v, false)), u = S.unit === 'kmh' ? 'km/h' : 'kn'; return [[WINDC[0], `Menos de ${a}`], [WINDC[1], `${a} a ${b}`], [WINDC[2], `${b} a ${c}`], [WINDC[3], `Más de ${c} ${u}`]]; }], ['sea', 'Balizas y luces', 'OpenSeaMap'], ['strip', 'Resumen del tiempo arriba', 'Viento, ola, marea y si se puede pescar'], ['cross', 'Cruz central con profundidad', '']];
+const SOLO = ['fondo', 'habitat', 'pesca']; // capas de relleno: solo una a la vez
 function paintChecks() {
-  $('checks').innerHTML = CHECKS.filter(c => !c[4] || c[4] === S.fish).map(([k, n, d, l]) => `<div class="chk"><span>${n}${d ? `<i>${typeof d === 'function' ? d() : d}</i>` : ''}${l ? lgs(l()) : ''}</span><button class="sw" data-c="${k}" aria-label="${n}"></button></div>`).join('');
+  $('checks').innerHTML = CHECKS.filter(c => !c[4] || c[4] === S.fish).map(([k, n, d, l, , x]) => `<div class="chk"><span>${n}${d ? `<i>${typeof d === 'function' ? d() : d}</i>` : ''}${x ? x() : ''}${l ? lgs(l()) : ''}</span><button class="sw" data-c="${k}" aria-label="${n}"></button></div>`).join('');
   document.querySelectorAll('.sw[data-c]').forEach(b => b.setAttribute('aria-pressed', !!S[b.dataset.c]));
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.sw[data-c]'); if (!b) return;
-  const k = b.dataset.c; S[k] = !S[k]; save(); paintChecks();
+  const k = b.dataset.c; S[k] = !S[k]; if (S[k] && SOLO.includes(k)) { SOLO.forEach(o => { if (o !== k) S[o] = false; }); showFondo(); showHab(); showPesca(); legend(); } save(); paintChecks();
   if (k === 'hs') map.setLayoutProperty('hs', 'visibility', S.hs ? 'visible' : 'none');
   if (k === 'cotas' || k === 'curves') contours();
   if (k === 'places') showPlaces();
@@ -687,6 +758,9 @@ document.addEventListener('click', e => {
   if (k === 'drop') { drawDrop(); legend(); }
   if (k === 'wind') drawWind();
   if (k === 'fondo') showFondo();
+  if (k === 'habitat') showHab();
+  if (k === 'pesca') { showPesca(); legend(); }
+  if (k === 'praderas' || k === 'obs') showVec(k);
   if (k === 'pecios' || k === 'vertidos') showPts(k);
   if (k === 'sea') map.setLayoutProperty('seamark', 'visibility', S.sea ? 'visible' : 'none');
   if (k === 'orto' || k === 'hd') applyBase();
@@ -909,7 +983,7 @@ function showHud() { $('strip').classList.toggle('hidden', !S.strip); $('cross')
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: 'metric' }), 'bottom-right');
 
 /* ============================== uso y datos, sin conexión ============================== */
-$('sources').innerHTML = `<p>Modelo generado el ${esc(meta.built)} · malla de ${W}×${H} celdas de ~${meta.res} m.</p><ul>${meta.sources.map(s => `<li>${esc(s)}</li>`).join('')}<li>Mareas: MeteoGalicia (predicción).</li>${MSX ? '<li>Viento, ola y agua en las rías: MeteoGalicia, API MeteoSIX (descargada al generar la app).</li>' : ''}<li>Tiempo y mar: Open-Meteo (CC BY 4.0).</li><li>Ortofoto: PNOA © Instituto Geográfico Nacional (CC BY 4.0).</li><li>Balizas: OpenSeaMap (CC BY-SA).</li><li>Tipo de fondo: EMODnet Geology, 1:250.000, datos del IGME (CC BY 4.0).</li><li>Pecios: EMODnet Human Activities (CC BY 4.0), con datos del UK Hydrographic Office (Open Government Licence v3.0).</li><li>Vertidos: EMODnet Human Activities, AZTI (CC BY 4.0).</li></ul>`;
+$('sources').innerHTML = `<p>Modelo generado el ${esc(meta.built)} · malla de ${W}×${H} celdas de ~${meta.res} m.</p><ul>${meta.sources.map(s => `<li>${esc(s)}</li>`).join('')}<li>Mareas: MeteoGalicia (predicción).</li>${MSX ? '<li>Viento, ola y agua en las rías: MeteoGalicia, API MeteoSIX (descargada al generar la app).</li>' : ''}<li>Tiempo y mar: Open-Meteo (CC BY 4.0).</li><li>Ortofoto: PNOA © Instituto Geográfico Nacional (CC BY 4.0).</li><li>Balizas: OpenSeaMap (CC BY-SA).</li><li>Tipo de fondo: EMODnet Geology, 1:250.000, datos del IGME (CC BY 4.0).</li><li>Hábitat: EMODnet Seabed Habitats, EUSeaMap 2025 (CC BY 4.0), adaptado.</li><li>Especies probables: resumen propio a partir de <a href="https://www.fishbase.se" target="_blank" rel="noopener">FishBase</a> y <a href="https://www.sealifebase.se" target="_blank" rel="noopener">SeaLifeBase</a>, con las profundidades de captura en Galicia del atlas de la Xunta.</li><li>Pesca artesanal: Xunta de Galicia, Consellería do Mar, <a href="https://www.pescadegalicia.gal/gl/publicacions/outras-publicacions" target="_blank" rel="noopener">Atlas da frota de baixura do litoral de Galicia (2000-2018)</a>, adaptado.</li><li>Especies observadas: iNaturalist y otros proyectos a través de <a href="https://www.gbif.org" target="_blank" rel="noopener">GBIF</a> (${meta.obs ? 'CC0, CC BY y CC BY-NC' : 'CC0 y CC BY'}); cada una enlaza con su autor y su licencia.</li>${PRAD ? '<li>Praderas de zostera: Instituto Español de Oceanografía, Atlas de Praderas Marinas de España, 2026.</li>' : ''}<li>Pecios: EMODnet Human Activities (CC BY 4.0), con datos del UK Hydrographic Office (Open Government Licence v3.0).</li><li>Vertidos: EMODnet Human Activities, AZTI (CC BY 4.0).</li></ul>`;
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || meta.remoto)) navigator.serviceWorker.register('sw.js').catch(() => { });
 else if (location.protocol !== 'https:') $('offTxt').textContent = 'Para guardarla sin conexión y usar el GPS en el móvil, ábrela desde una dirección https (por ejemplo, GitHub Pages).';
 $('bOffline').onclick = async () => {
@@ -948,7 +1022,7 @@ paintSegs(); paintFish(); paintChecks(); legend(); paint3d(); exNote(); buildBan
 $('sPitch').value = Math.round(map.getPitch()); $('vPitch').textContent = Math.round(map.getPitch()) + '°';
 map.setLayoutProperty('hs', 'visibility', S.hs ? 'visible' : 'none');
 map.setLayoutProperty('seamark', 'visibility', S.sea ? 'visible' : 'none');
-setTerrain(); applyBase(); showPlaces(); showFondo(); showPts('pecios'); showPts('vertidos'); drawMarks(); contours(); readout(); strip();
+setTerrain(); applyBase(); showPlaces(); showFondo(); showHab(); showPesca(); showVec('praderas'); showVec('obs'); showPts('pecios'); showPts('vertidos'); drawMarks(); contours(); readout(); strip();
 $('sRot').value = 0; $('vRot').textContent = '0°';
 loadWx();
 splashOff();

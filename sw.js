@@ -1,6 +1,6 @@
 // Guarda la app y sus datos para usarla sin cobertura.
 const APP = 'marea-evolution-v05', TILES = 'teselas';
-const CORE = ['./', 'index.html', 'style.css?v=053', 'app.js', 'manifest.webmanifest', 'logo.png', 'icon-192.png', 'icon-512.png', 'fondo.json', 'puntos.json', 'data/meta.json', 'data/dem.bin', 'data/fetch.bin', 'data/tides.json', 'data/meteosix.json',
+const CORE = ['./', 'index.html', 'style.css?v=055', 'app.js', 'manifest.webmanifest', 'logo.png', 'icon-192.png', 'icon-512.png', 'fondo.json', 'habitat.json', 'obs.json', 'pesca.json', 'puntos.json', 'data/meta.json', 'data/dem.bin', 'data/fetch.bin', 'data/tides.json', 'data/meteosix.json',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/d3-array.js', 'vendor/d3-contour.js', 'vendor/suncalc.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
