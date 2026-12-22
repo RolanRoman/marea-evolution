@@ -1,0 +1,46 @@
+name: Actualizar mareas y previsión
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # cada día a las 06:17 UTC (07:17 en invierno y 08:17 en verano, hora de Galicia)
+  workflow_dispatch: # permite lanzarla a mano desde la pestaña Actions
+
+permissions:
+  contents: write # guardar los datos nuevos
+  pages: write # volver a publicar la web
+
+concurrency:
+  group: actualizar-datos
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Descargar datos de MeteoGalicia
+        id: datos
+        continue-on-error: true
+        env:
+          METEOSIX_KEY: ${{ secrets.METEOSIX_KEY }}
+        run: python3 tools/actualizar.py
+
+      - name: Guardar y publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/tides.json data/meteosix.json
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Datos del $(TZ=Europe/Madrid date +%d/%m/%Y)"
+          git pull --rebase
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"
+
+      - name: Avisar si algo ha fallado
+        if: steps.datos.outcome == 'failure'
+        run: |
+          echo "::error::No se actualizaron todos los datos. Mira el paso 'Descargar datos de MeteoGalicia'."
+          exit 1
