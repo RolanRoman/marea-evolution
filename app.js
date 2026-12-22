@@ -758,14 +758,17 @@ $('bUpd').onclick = async () => {
   toast(srv ? `Actualizado · mareas ${srv.mareas ? 'sí' : 'no'} · MeteoGalicia ${srv.meteosix ? 'sí' : 'no'}` : MSX ? `Actualizado · datos de MeteoGalicia del ${MSX.built.slice(8, 10)}/${MSX.built.slice(5, 7)} a las ${MSX.built.slice(11, 16)}` : 'Previsión actualizada', 3500);
 };
 
-/* ============================== zonas prohibidas (aproximadas) ============================== */
+/* ============================== zonas prohibidas ==============================
+   Rías: Orden de 17/09/2009, anexo VI (DOG nº 188). Parque Nacional: anexo de la Ley 15/2002.
+   Coordenadas oficiales UTM 29 ED50 pasadas a WGS84 (GPS). `line` es la línea oficial; el resto de `poly` solo cierra la zona por tierra. */
 const BAN = [
-  { n: 'Interior de la ría de Vigo', d: 'Al este de la línea Punta Rodeira (Cangas) – muelle pesquero de Vigo', line: [[-8.7935, 42.2575], [-8.7265, 42.2385]], poly: [[-8.7935, 42.2575], [-8.79, 42.30], [-8.70, 42.31], [-8.66, 42.33], [-8.56, 42.37], [-8.56, 42.215], [-8.7265, 42.215], [-8.7265, 42.2385]] },
-  { n: 'Ensenada de Baiona', d: 'Dentro de la línea Monte Real – Monteferro (Punta do Boi)', line: [[-8.8460, 42.1245], [-8.8395, 42.1500]], poly: [[-8.8460, 42.1245], [-8.8395, 42.1500], [-8.80, 42.15], [-8.80, 42.10], [-8.846, 42.10]] },
-  { n: 'Interior de la ría de Pontevedra', d: 'Al este de la línea a la altura de Marín', line: [[-8.700, 42.392], [-8.735, 42.422]], poly: [[-8.700, 42.392], [-8.735, 42.422], [-8.70, 42.46], [-8.58, 42.46], [-8.58, 42.37], [-8.69, 42.37]] },
-  { n: 'Fondo de la ría de Aldán', d: 'Al sur de la línea entre las dos orillas', line: [[-8.835, 42.300], [-8.812, 42.303]], poly: [[-8.835, 42.300], [-8.812, 42.303], [-8.80, 42.27], [-8.845, 42.27]] },
-  { n: 'Illas Cíes · Parque Nacional', d: 'Aguas del parque alrededor del archipiélago', ring: true, poly: [[-8.928, 42.248], [-8.880, 42.242], [-8.884, 42.186], [-8.912, 42.178], [-8.936, 42.212]] },
-  { n: 'Illa de Ons · Parque Nacional', d: 'Aguas del parque alrededor de Ons y Onza', ring: true, poly: [[-8.962, 42.408], [-8.912, 42.412], [-8.902, 42.372], [-8.924, 42.352], [-8.958, 42.368]] }
+  { n: 'Interior de la ría de Vigo', d: 'Hacia el interior desde la línea Punta Rodeira (Cangas) – punta sur del muelle Pesquero de Vigo', line: [[-8.76571, 42.25779], [-8.73768, 42.23458]], poly: [[-8.76571, 42.25779], [-8.73768, 42.23458], [-8.73525, 42.23257], [-8.7265, 42.215], [-8.56, 42.215], [-8.56, 42.37], [-8.66, 42.37], [-8.68, 42.33], [-8.7, 42.31], [-8.775, 42.29], [-8.76814, 42.2598]] },
+  { n: 'Ría de Baiona', d: 'Hacia el interior desde la línea Punta Lamela – Punta do Boi', line: [[-8.85023, 42.15647], [-8.85223, 42.12815]], poly: [[-8.85023, 42.15647], [-8.85223, 42.12815], [-8.85242, 42.12545], [-8.852, 42.1], [-8.79, 42.1], [-8.79, 42.151], [-8.838, 42.1515], [-8.847, 42.155]] },
+  { n: 'Interior de la ría de Pontevedra', d: 'Hacia el interior desde la línea Punta Santa Marina – Punta Chirleu', line: [[-8.76442, 42.39324], [-8.73673, 42.37669]], poly: [[-8.76442, 42.39324], [-8.73673, 42.37669], [-8.73389, 42.375], [-8.72, 42.36], [-8.58, 42.36], [-8.58, 42.46], [-8.7, 42.46], [-8.765, 42.42], [-8.76726, 42.39493]] },
+  { n: 'Fondo de la ría de Aldán', d: 'Hacia el interior desde la línea Punta Preguntoiro o do Bon – Punta Chirleu', line: [[-8.82333, 42.31373], [-8.83771, 42.29105]], poly: [[-8.82333, 42.31373], [-8.83771, 42.29105], [-8.83925, 42.28861], [-8.845, 42.27], [-8.8, 42.27], [-8.8, 42.315], [-8.82178, 42.31617]] },
+  { n: 'Illas Cíes · Parque Nacional', d: 'Polígono oficial del parque (Ley 15/2002)', ring: true, poly: [[-8.8948, 42.24987], [-8.87223, 42.18694], [-8.91735, 42.16492], [-8.93274, 42.25808]] },
+  { n: 'Ons e Onza · Parque Nacional', d: 'Polígono oficial del parque (Ley 15/2002)', ring: true, poly: [[-8.91918, 42.40527], [-8.90747, 42.39014], [-8.92712, 42.33802], [-8.95367, 42.323], [-8.96226, 42.37305], [-8.93926, 42.40812]] },
+  { n: 'Sálvora · Parque Nacional', d: 'Polígono oficial del parque (Ley 15/2002); el mapa solo cubre su extremo sur', ring: true, poly: [[-9.06634, 42.51607], [-8.98346, 42.50353], [-9.00846, 42.43943]] }
 ];
 const banIds = [];
 /* en las Illas Atlánticas (ring) también está prohibida la caña; el resto de zonas solo afecta a la pesca submarina */
@@ -803,7 +806,7 @@ function buildBan() {
 }
 function normaTxt() {
   const list = `<ul>${BAN.filter(banOn).map(z => `<li><b>${esc(z.n)}</b> · ${esc(z.d)}</li>`).join('')}</ul>`;
-  $('normaTxt').innerHTML = isCana() ? `${list}En el Parque Nacional no se permite la pesca deportiva ni recreativa (Ley 30/2014, art. 7, y normas de visita del parque). Las zonas del interior de las rías de la Orden de 17/09/2009 son solo para la pesca submarina, así que aquí no se muestran. Límites aproximados: no incluye puertos, canales, bateas ni playas. Confirma la norma vigente con la Consellería do Mar.` : `${list}Límites aproximados según la Orden de 17/09/2009 (DOG nº 188). No incluye puertos, bateas ni balizamientos de playa, donde tampoco se puede pescar. Calendario: fines de semana, festivos, Semana Santa y del 1 de mayo al 30 de septiembre, solo con luz. Confirma la norma vigente con la Consellería do Mar.`;
+  $('normaTxt').innerHTML = isCana() ? `${list}En el Parque Nacional no se permite la pesca deportiva ni recreativa (Ley 30/2014, art. 7, y normas de visita del parque). Las zonas del interior de las rías de la Orden de 17/09/2009 son solo para la pesca submarina, así que aquí no se muestran. Límite del parque según la Ley 15/2002: no incluye puertos, canales, bateas ni playas. Confirma la norma vigente con la Consellería do Mar.` : `${list}Límites según el anexo VI de la Orden de 17/09/2009 (DOG nº 188) y la Ley 15/2002, consultados en diciembre de 2026. <b>El rojo no lo marca todo:</b> tampoco se puede pescar en zonas portuarias y canales de navegación, ni a menos de 250 m de playas con bañistas, de artes de pesca o de barcos profesionales (Decreto 211/1999, art. 18). Calendario: fines de semana, festivos, Semana Santa y del 1 de mayo al 30 de septiembre, solo con luz. Confirma la norma vigente con la Consellería do Mar.`;
 }
 function showBan() {
   const v = S.ban ? 'visible' : 'none';
@@ -813,7 +816,7 @@ function showBan() {
   map.setFilter('banl-r', ['all', line, ...park]); map.setFilter('banl-w', ['all', line, ...park]);
   map.setFilter('banl-p', ['all', ['==', ['geometry-type'], 'Point'], ...park]);
   $('banTxt').textContent = isCana() ? 'Rojo · Parque Nacional, pesca prohibida' : 'Rojo · pesca submarina prohibida';
-  $('banSub').textContent = isCana() ? 'Parque Nacional (Cíes y Ons) · también con caña' : 'Pesca submarina · cobertura parcial';
+  $('banSub').textContent = isCana() ? 'Parque Nacional (Cíes, Ons y Sálvora) · también con caña' : 'Rías y Parque Nacional · no incluye puertos ni playas';
   normaTxt();
   $('banChip').classList.toggle('hidden', !S.ban);
 }
