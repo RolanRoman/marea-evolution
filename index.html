@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css" onerror="this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
-<link rel="stylesheet" href="style.css?v=051">
+<link rel="stylesheet" href="style.css?v=053">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Cargando Marea Evolution"><img src="logo.png" alt="Marea Evolution" width="720" height="620"><p>Desarrollada por<b>Rolan Roman Evolution Engineering</b></p></div>
@@ -130,7 +130,7 @@
   <div class="chk"><span><em class="q ln" style="--c:#fff"></em>Curvas de profundidad</span><button class="sw" data-c="curves" aria-label="Curvas de profundidad"></button></div>
   <div class="chk"><span>Nombres de lugares <em class="qt">Vigo</em></span><button class="sw" data-c="places" aria-label="Nombres de lugares"></button></div>
   <div id="checks"></div>
-  <div class="sl" data-fish="cana"><div class="h"><label for="sDrop">Señalar veriles desde</label><span id="vDrop"></span></div><input id="sDrop" type="range" min="2" max="12" step="1"><p class="note">Más bajo señala más zonas; más alto, solo las caídas fuertes. El mapa de base tiene un detalle de unos 115 m: no muestra piedras ni escalones pequeños.</p></div>
+  <div class="sl" data-fish="cana"><div class="h"><label for="sDrop">Señalar veriles desde</label><span id="vDrop"></span></div><input id="sDrop" type="range" min="2" max="12" step="1"><p class="note" id="dropNota">Más bajo señala más zonas; más alto, solo las caídas fuertes. El mapa de base tiene un detalle de unos 115 m: no muestra piedras ni escalones pequeños.</p></div>
   <div class="sl" data-fish="sub"><div class="h"><label for="sRmin"><em class="q" style="--c:#2EE6F0"></em>Tu rango de buceo</label><span id="vRange"></span></div>
     <div class="two"><input id="sRmin" type="range" min="0" max="40" step="1" aria-label="Desde"><input id="sRmax" type="range" min="1" max="45" step="1" aria-label="Hasta"></div></div>
   <div class="sl"><div class="h"><label for="sLimit"><em class="q" style="--c:#DE483A"></em>Poco fondo</label><span id="vLimit"></span></div><input id="sLimit" type="range" min="0" max="15" step="0.5"></div>
@@ -161,7 +161,11 @@
 
 <section class="panel" id="pMas" aria-label="Más">
   <div class="ph"><h2>Uso y datos</h2><button class="x" aria-label="Cerrar">✕</button></div>
-  <div class="about"><img src="logo.png" alt="" width="72" height="62"><span><b>Marea Evolution</b> · v0.5<br>Desarrollada por Rolan Roman Evolution Engineering</span></div>
+  <div class="about"><img src="logo.png" alt="" width="72" height="62"><span><b>Marea Evolution</b> · v0.6<br>Desarrollada por Rolan Roman Evolution Engineering</span></div>
+  <h3>Versión privada</h3>
+  <p class="note" id="pvEstado"></p>
+  <form id="pvForm" class="row"><label for="pvClave" class="vh">Contraseña</label><input id="pvClave" type="password" placeholder="Contraseña" autocomplete="current-password" autocapitalize="none" spellcheck="false"><button class="ghost" id="pvEntrar">Entrar</button><p class="note" id="pvMsg" role="status"></p></form>
+  <button class="wide hidden" id="pvSalir">Volver a la versión pública</button>
   <h3>Unidades de viento</h3>
   <div class="seg" id="unit"><button data-u="kn">Nudos</button><button data-u="kmh">km/h</button></div>
   <h3>Sin conexión</h3>

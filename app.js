@@ -17,7 +17,7 @@ const scoreColor = s => s >= 70 ? '#3DBE7A' : s >= 45 ? '#F2B33D' : '#E25B4B';
 const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
 /* ============================== ajustes ============================== */
-const S = Object.assign({ mode: 'depth', step: 0, hl: 0, limit: 0, rmin: 8, rmax: 13, ex: 8, opa: 90, base: 'pnoa', orto: true, hd: true, ban: true, curves: true, cotas: true, places: true, tideCorr: true, acc: false, ideal: false, sea: false, wind: false, hs: true, strip: false, cross: false, unit: 'kn', legal: true, d3: true, zone: 0, port: '3', fish: 'sub', drop: false, dropMin: 4, per: {} }, store.get('fondo.ajustes4', store.get('fondo.ajustes', {})));
+const S = Object.assign({ mode: 'depth', step: 0, hl: 0, limit: 0, rmin: 8, rmax: 13, ex: 8, opa: 90, base: 'pnoa', orto: true, hd: true, ban: true, curves: true, cotas: true, places: true, tideCorr: true, acc: false, ideal: false, sea: false, wind: false, hs: true, strip: false, cross: false, unit: 'kn', legal: true, d3: true, zone: 0, port: '3', fish: 'sub', drop: false, dropMin: 4, fondo: false, pecios: false, vertidos: false, per: {} }, store.get('fondo.ajustes4', store.get('fondo.ajustes', {})));
 if (!store.get('fondo.ajustes4', null)) Object.assign(S, { base: 'pnoa', orto: true, limit: 0, wind: false, opa: 90 });
 const save = () => store.set('fondo.ajustes4', S);
 /* modo de pesca: cada uno recuerda qué capas tenía encendidas */
@@ -30,17 +30,62 @@ const legalOn = () => !isCana() && S.legal; // el calendario gallego solo limita
 
 /* ============================== datos ============================== */
 let meta, E, W, H;
+/* versión privada: el fondo detallado viaja cifrado (cifrar.py) y solo se abre con la contraseña.
+   En el dispositivo se guarda la clave derivada, no exportable; nunca la contraseña. */
+const PV = {
+  url: 'privado.bin?v=5148459e4c', on: false, fallo: '',
+  db: () => new Promise((ok, no) => { const q = indexedDB.open('marea-privada', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }),
+  async kv(modo, f) { const d = await PV.db(); try { return await new Promise((ok, no) => { const t = d.transaction('k', modo), q = f(t.objectStore('k')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } },
+  leer: () => PV.kv('readonly', s => s.get('clave')),
+  guardar: k => PV.kv('readwrite', s => s.put(k, 'clave')),
+  borrar: () => PV.kv('readwrite', s => s.delete('clave')),
+  async archivo() { // primero la copia guardada: así abre sin cobertura
+    const hit = 'caches' in window && await caches.match(PV.url).catch(() => null);
+    if (hit) return hit.arrayBuffer();
+    const r = await fetch(PV.url); if (!r.ok) throw new Error('descarga');
+    if ('caches' in window) try {
+      const c = await caches.open('marea-evolution-v05');
+      for (const q of await c.keys()) if (q.url.includes('/privado.bin')) await c.delete(q);
+      await c.put(PV.url, r.clone());
+    } catch (e) { }
+    return r.arrayBuffer();
+  },
+  async derivar(txt, buf) {
+    const d = new DataView(buf), b = await crypto.subtle.importKey('raw', new TextEncoder().encode(txt.toLowerCase().replace(/[^a-z0-9]/g, '')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(buf, 4, 16), iterations: d.getUint32(32, true) }, b, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  },
+  async abrir(k, buf) {
+    const gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 20, 12), additionalData: new Uint8Array(buf, 0, 36) }, k, new Uint8Array(buf, 36));
+    const p = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const n = new DataView(p).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(p, 4, n))), a = 4 + n, b = a + m.w * m.h * 2;
+    return { meta: m, dem: p.slice(a, b), fetch: p.slice(b) };
+  }
+};
+let priv = null;
+try { const k = await PV.leer(); if (k) { PV.fallo = 'No se pudo cargar la versión privada: estás viendo la pública'; priv = await PV.abrir(k, await PV.archivo()); PV.on = true; PV.fallo = ''; } }
+catch (e) { if (e && e.name === 'OperationError') { PV.fallo = 'La contraseña ha cambiado: estás viendo la versión pública'; PV.borrar().catch(() => { }); } }
 try {
-  meta = await (await fetch('data/meta.json')).json();
-  const buf = await (await fetch('data/dem.bin')).arrayBuffer();
+  meta = priv ? priv.meta : await (await fetch('data/meta.json')).json();
+  const buf = priv ? priv.dem : await (await fetch('data/dem.bin')).arrayBuffer();
   const I16 = new Int16Array(buf); W = meta.w; H = meta.h; E = new Float32Array(W * H);
   for (let i = 0; i < E.length; i++) E[i] = I16[i] * meta.scale;
 } catch (e) { $('readout').textContent = 'Faltan los datos: ejecuta python buceo.py'; $('readout').classList.remove('hidden'); splashOff(); return; }
-let TIDES = {}; try { TIDES = await (await fetch('data/tides.json')).json(); } catch (e) { }
+const datos = async (n, o) => {
+  if (meta.remoto) try { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), q = await fetch(meta.remoto + 'data/' + n, { ...o, signal: c.signal }); if (q.ok) { const j = await q.json(); clearTimeout(t); return j; } } catch (e) { }
+  return (await fetch('data/' + n, o)).json();
+};
+let TIDES = {}; try { TIDES = await datos('tides.json'); } catch (e) { }
 let MSX = null;
-try { MSX = await (await fetch('data/meteosix.json')).json(); if (!MSX.points || !MSX.points.length) MSX = null; else MSX.points.forEach(p => p.ix = new Map(p.t.map((s, i) => [s, i]))); } catch (e) { MSX = null; }
+try { MSX = await datos('meteosix.json'); if (!MSX.points || !MSX.points.length) MSX = null; else MSX.points.forEach(p => p.ix = new Map(p.t.map((s, i) => [s, i]))); } catch (e) { MSX = null; }
 let FE = null;
-try { const fb = new Uint8Array(await (await fetch('data/fetch.bin')).arrayBuffer()); FE = { ...meta.fetch, A: fb }; } catch (e) { }
+try { const fb = new Uint8Array(priv ? priv.fetch : await (await fetch('data/fetch.bin')).arrayBuffer()); FE = { ...meta.fetch, A: fb }; } catch (e) { }
+
+/* tipo de fondo, pecios y vertidos (EMODnet). Se generan con capas_emodnet.py */
+let FOND = null, PTS = { pecios: [], vertidos: [] };
+try { const f = await (await fetch('fondo.json')).json(), A = new Uint8Array(f.w * f.h); let i = 0; for (let k = 0; k < f.r.length; k += 2) { A.fill(f.r[k], i, i + f.r[k + 1]); i += f.r[k + 1]; } FOND = { w: f.w, h: f.h, A }; } catch (e) { }
+try { PTS = await (await fetch('puntos.json')).json(); } catch (e) { }
+const FONDOS = [null, ['#8E6BB8', 'Fango'], ['#F4DC7A', 'Arena'], ['#F08A3C', 'Grava o arena gruesa'], ['#4FB58A', 'Mezcla'], ['#C8402F', 'Roca']];
+const fondoEn = (x, y) => FOND ? FOND.A[Math.floor((y + 0.5) / H * FOND.h) * FOND.w + Math.floor((x + 0.5) / W * FOND.w)] : 0;
 
 const R = 6378137, RAD = Math.PI / 180;
 const mx = lon => R * lon * RAD, my = lat => R * Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
@@ -136,7 +181,7 @@ $('zone').innerHTML = ZONES.map((z, i) => `<option value="${i}">${z[0]}</option>
 $('zone').value = S.zone;
 const raster = (tiles, attribution, maxzoom = 19) => ({ type: 'raster', tiles, tileSize: 256, attribution, maxzoom });
 const map = new maplibregl.Map({
-  container: 'map', attributionControl: { compact: true }, maxPitch: 80,
+  container: 'map', attributionControl: meta.aviso ? { compact: false, customAttribution: meta.aviso } : { compact: true }, maxPitch: 80,
   center: [ZONES[S.zone][1], ZONES[S.zone][2]], zoom: ZONES[S.zone][3], pitch: S.d3 ? 55 : 0, bearing: 0,
   maxBounds: [[meta.lonW - 0.3, meta.latS - 0.2], [meta.lonE + 0.3, meta.latN + 0.2]],
   style: {
@@ -151,6 +196,7 @@ const map = new maplibregl.Map({
       ov: { type: 'image', url: EMPTY, coordinates: COORDS },
       ideal: { type: 'image', url: EMPTY, coordinates: COORDS },
       drop: { type: 'image', url: EMPTY, coordinates: COORDS },
+      fondo: { type: 'image', url: EMPTY, coordinates: COORDS },
       cont: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       prof: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       track: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -164,6 +210,7 @@ const map = new maplibregl.Map({
       { id: 'osm', type: 'raster', source: 'osm', layout: { visibility: 'none' } },
       { id: 'ov', type: 'raster', source: 'ov', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'hs', type: 'hillshade', source: 'hs', paint: { 'hillshade-exaggeration': 0.7, 'hillshade-shadow-color': '#081620', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#203040' } },
+      { id: 'fondo', type: 'raster', source: 'fondo', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.6 } },
       { id: 'ideal', type: 'raster', source: 'ideal', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.75 } },
       { id: 'drop', type: 'raster', source: 'drop', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'cont', type: 'line', source: 'cont', paint: { 'line-color': ['case', ['get', 'major'], 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0.42)'], 'line-width': ['case', ['get', 'major'], 1.3, 0.7] } },
@@ -251,6 +298,30 @@ function drawDrop() {
   DROPCV.toBlob(bl => { const u = URL.createObjectURL(bl), old = dropUrl; dropUrl = u; map.getSource('drop').updateImage({ url: u, coordinates: COORDS }); if (old) setTimeout(() => URL.revokeObjectURL(old), 4000); });
 }
 
+/* ============================== tipo de fondo, pecios y vertidos ============================== */
+let fondoListo = false;
+function showFondo() {
+  const on = S.fondo && !!FOND;
+  map.setLayoutProperty('fondo', 'visibility', on ? 'visible' : 'none');
+  if (!on || fondoListo) return;
+  fondoListo = true;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), p = im.data, col = FONDOS.map(f => f && [1, 3, 5].map(i => parseInt(f[0].slice(i, i + 2), 16)));
+  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) { const c = E[k] < 0 ? col[fondoEn(x, y)] : null; if (c) { const o = k * 4; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = 255; } }
+  ctx.putImageData(im, 0, 0);
+  cv.toBlob(bl => map.getSource('fondo').updateImage({ url: URL.createObjectURL(bl), coordinates: COORDS }));
+}
+const puntoMk = (cls, q, html) => {
+  const el = document.createElement('button'); el.className = 'pt ' + cls; el.setAttribute('aria-label', q.n || 'Pecio sin nombre');
+  el.onclick = ev => { ev.stopPropagation(); new maplibregl.Popup({ offset: 10 }).setLngLat([q.lon, q.lat]).setHTML(html).addTo(map); };
+  return new maplibregl.Marker({ element: el }).setLngLat([q.lon, q.lat]);
+};
+const PTMK = {
+  pecios: PTS.pecios.map(q => puntoMk('pec' + (q.a ? ' apx' : ''), q, `<b>${esc(q.n || 'Pecio sin nombre')}</b>${q.t || q.y ? `<br>${esc([q.t, q.y && 'hundido en ' + q.y].filter(Boolean).join(', '))}` : ''}${q.d != null ? `<br>Punto más alto a ${nf(q.d)} m` : ''}${q.s != null ? `<br>Fondo alrededor: ${nf0(q.s)} m` : ''}<br><i>${q.a ? 'Posición aproximada: puede estar a más de 1 km' : 'Posición registrada, sin comprobar en el agua'}</i>`)),
+  vertidos: PTS.vertidos.map(q => puntoMk('ver', q, `<b>Vertido de depuradora</b><br>${esc(q.n)}<br><i>Dato oficial de ${esc(q.y)}</i>`))
+};
+const showPts = k => PTMK[k].forEach(m => S[k] ? m.addTo(map) : m.remove());
+
 /* ============================== curvas de profundidad ============================== */
 const autoStep = z => z < 11 ? 10 : z < 12 ? 5 : z < 13 ? 2 : z < 14.5 ? 1 : 0.5;
 let labelMk = [], curStep = 5;
@@ -335,7 +406,7 @@ map.on('click', ev => {
   if ($('pPerfil').classList.contains('open')) { if (profPts.length >= 2) profPts = []; profPts.push([lng, lat]); drawProfile(); return; }
   const e = elevAt(lng, lat), t = tideAt(tNow()), fx = Math.round(gx(lng)), fy = Math.round(gy(lat)), k = fy * W + fx, inG = fx >= 0 && fy >= 0 && fx < W && fy < H;
   const div = document.createElement('div');
-  div.innerHTML = isNaN(e) ? 'Fuera de la zona' : e >= 0 ? `<b>Tierra · ${nf0(e)} m</b>` : `<b>Profundidad carta ${nf(-e)} m</b>${t != null ? `<br>Ahora con marea: ${nf(-e + t)} m` : ''}${inG ? `<br>Pendiente ${nf0(SLOPE[k])}° · relieve local ${BPI[k] >= 0 ? '+' : ''}${nf(BPI[k])} m` : ''}${inG && isCana() ? `<br>Veril: cambia ${nf(DROP[k])} m en 100 m` : ''}`;
+  div.innerHTML = isNaN(e) ? 'Fuera de la zona' : e >= 0 ? `<b>Tierra · ${nf0(e)} m</b>` : `<b>Profundidad carta ${nf(-e)} m</b>${t != null ? `<br>Ahora con marea: ${nf(-e + t)} m` : ''}${inG ? `<br>Pendiente ${nf0(SLOPE[k])}° · relieve local ${BPI[k] >= 0 ? '+' : ''}${nf(BPI[k])} m` : ''}${inG && fondoEn(fx, fy) ? `<br>Fondo: ${FONDOS[fondoEn(fx, fy)][1].toLowerCase()} (mapa general)` : ''}${inG && isCana() ? `<br>Veril: cambia ${nf(DROP[k])} m en 100 m` : ''}`;
   const bz = !isNaN(e) && e < 0 && banAt(lng, lat); if (bz) div.innerHTML += `<br><span class="bz">Zona prohibida · ${esc(bz.n)}</span>`;
   div.innerHTML += `<br><span style="color:var(--mute)">${lat.toFixed(5)}, ${lng.toFixed(5)}</span><br>`;
   const inp = document.createElement('input'); inp.className = 'mkname'; inp.placeholder = 'Nombre (opcional)'; inp.setAttribute('aria-label', 'Nombre de la marca'); div.appendChild(inp);
@@ -600,7 +671,7 @@ segs.forEach(([id, k, key, cast]) => $(id).addEventListener('click', e => {
   if (key === 'unit') { paintChecks(); strip(); drawWind(); if (isOpen('pSemana')) semanaFull(); }
 }));
 const WINDC = ['#9FE3B0', '#F2D35B', '#F2A33D', '#F0605A'];
-const CHECKS = [['drop', 'Veriles: caídas de profundidad', 'Donde el fondo baja mucho en pocos metros', () => dropRows(), 'cana'], ['hs', 'Sombreado del relieve', 'Luz rasante sobre tierra y fondo'], ['tideCorr', 'Corregir con la marea', 'Colores y lecturas con la marea de la hora elegida'], ['acc', 'Tu rango de buceo', 'Fondos dentro de tu rango a esa hora', () => [['#2EE6F0', `${S.rmin}–${S.rmax} m`]], 'sub'], ['ideal', 'Zona ideal del día', () => isCana() ? 'Abrigo de viento y ola, corriente y veriles cerca' : 'Abrigo de viento y ola, marea y corriente', () => [['#3DBE7A', 'Buena, 70 o más'], ['#F2B33D', 'Media, 45 a 69'], ['#E25B4B', 'Baja, menos de 45']]], ['wind', 'Flechas de viento', '', () => { const [a, b, c] = [8, 15, 22].map(v => wsTxt(v, false)), u = S.unit === 'kmh' ? 'km/h' : 'kn'; return [[WINDC[0], `Menos de ${a}`], [WINDC[1], `${a} a ${b}`], [WINDC[2], `${b} a ${c}`], [WINDC[3], `Más de ${c} ${u}`]]; }], ['sea', 'Balizas y luces', 'OpenSeaMap'], ['strip', 'Resumen del tiempo arriba', 'Viento, ola, marea y si se puede pescar'], ['cross', 'Cruz central con profundidad', '']];
+const CHECKS = [['fondo', 'Tipo de fondo', 'Mapa general del IGME: no señala piedras sueltas', () => [5, 2, 3, 4, 1].map(i => FONDOS[i])], ['pecios', 'Pecios', 'Barcos hundidos. Borde discontinuo: posición aproximada'], ['vertidos', 'Vertidos de depuradoras', 'Puntos de salida al mar o cerca de la costa'], ['drop', 'Veriles: caídas de profundidad', 'Donde el fondo baja mucho en pocos metros', () => dropRows(), 'cana'], ['hs', 'Sombreado del relieve', 'Luz rasante sobre tierra y fondo'], ['tideCorr', 'Corregir con la marea', 'Colores y lecturas con la marea de la hora elegida'], ['acc', 'Tu rango de buceo', 'Fondos dentro de tu rango a esa hora', () => [['#2EE6F0', `${S.rmin}–${S.rmax} m`]], 'sub'], ['ideal', 'Zona ideal del día', () => isCana() ? 'Abrigo de viento y ola, corriente y veriles cerca' : 'Abrigo de viento y ola, marea y corriente', () => [['#3DBE7A', 'Buena, 70 o más'], ['#F2B33D', 'Media, 45 a 69'], ['#E25B4B', 'Baja, menos de 45']]], ['wind', 'Flechas de viento', '', () => { const [a, b, c] = [8, 15, 22].map(v => wsTxt(v, false)), u = S.unit === 'kmh' ? 'km/h' : 'kn'; return [[WINDC[0], `Menos de ${a}`], [WINDC[1], `${a} a ${b}`], [WINDC[2], `${b} a ${c}`], [WINDC[3], `Más de ${c} ${u}`]]; }], ['sea', 'Balizas y luces', 'OpenSeaMap'], ['strip', 'Resumen del tiempo arriba', 'Viento, ola, marea y si se puede pescar'], ['cross', 'Cruz central con profundidad', '']];
 function paintChecks() {
   $('checks').innerHTML = CHECKS.filter(c => !c[4] || c[4] === S.fish).map(([k, n, d, l]) => `<div class="chk"><span>${n}${d ? `<i>${typeof d === 'function' ? d() : d}</i>` : ''}${l ? lgs(l()) : ''}</span><button class="sw" data-c="${k}" aria-label="${n}"></button></div>`).join('');
   document.querySelectorAll('.sw[data-c]').forEach(b => b.setAttribute('aria-pressed', !!S[b.dataset.c]));
@@ -615,6 +686,8 @@ document.addEventListener('click', e => {
   if (k === 'ideal') drawIdeal();
   if (k === 'drop') { drawDrop(); legend(); }
   if (k === 'wind') drawWind();
+  if (k === 'fondo') showFondo();
+  if (k === 'pecios' || k === 'vertidos') showPts(k);
   if (k === 'sea') map.setLayoutProperty('seamark', 'visibility', S.sea ? 'visible' : 'none');
   if (k === 'orto' || k === 'hd') applyBase();
   if (k === 'ban') showBan();
@@ -752,8 +825,8 @@ $('bUpd').onclick = async () => {
   toast('Actualizando mareas y previsión…', 6000);
   let srv = null;
   try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 90000); srv = await (await fetch('api/actualizar', { signal: ctl.signal, cache: 'no-store' })).json(); } catch (e) { }
-  try { TIDES = await (await fetch('data/tides.json', { cache: 'no-store' })).json(); EV = tideEv(); } catch (e) { }
-  try { const m = await (await fetch('data/meteosix.json', { cache: 'no-store' })).json(); if (m.points && m.points.length) { MSX = m; MSX.points.forEach(p => p.ix = new Map(p.t.map((s, i) => [s, i]))); } } catch (e) { }
+  try { TIDES = await datos('tides.json', { cache: 'no-store' }); EV = tideEv(); } catch (e) { }
+  try { const m = await datos('meteosix.json', { cache: 'no-store' }); if (m.points && m.points.length) { MSX = m; MSX.points.forEach(p => p.ix = new Map(p.t.map((s, i) => [s, i]))); } } catch (e) { }
   await loadWx();
   toast(srv ? `Actualizado · mareas ${srv.mareas ? 'sí' : 'no'} · MeteoGalicia ${srv.meteosix ? 'sí' : 'no'}` : MSX ? `Actualizado · datos de MeteoGalicia del ${MSX.built.slice(8, 10)}/${MSX.built.slice(5, 7)} a las ${MSX.built.slice(11, 16)}` : 'Previsión actualizada', 3500);
 };
@@ -836,8 +909,8 @@ function showHud() { $('strip').classList.toggle('hidden', !S.strip); $('cross')
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: 'metric' }), 'bottom-right');
 
 /* ============================== uso y datos, sin conexión ============================== */
-$('sources').innerHTML = `<p>Modelo generado el ${esc(meta.built)} · malla de ${W}×${H} celdas de ~${meta.res} m.</p><ul>${meta.sources.map(s => `<li>${esc(s)}</li>`).join('')}<li>Mareas: MeteoGalicia (predicción).</li>${MSX ? '<li>Viento, ola y agua en las rías: MeteoGalicia, API MeteoSIX (descargada al generar la app).</li>' : ''}<li>Tiempo y mar: Open-Meteo (CC BY 4.0).</li><li>Ortofoto: PNOA © Instituto Geográfico Nacional (CC BY 4.0).</li><li>Balizas: OpenSeaMap (CC BY-SA).</li></ul>`;
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+$('sources').innerHTML = `<p>Modelo generado el ${esc(meta.built)} · malla de ${W}×${H} celdas de ~${meta.res} m.</p><ul>${meta.sources.map(s => `<li>${esc(s)}</li>`).join('')}<li>Mareas: MeteoGalicia (predicción).</li>${MSX ? '<li>Viento, ola y agua en las rías: MeteoGalicia, API MeteoSIX (descargada al generar la app).</li>' : ''}<li>Tiempo y mar: Open-Meteo (CC BY 4.0).</li><li>Ortofoto: PNOA © Instituto Geográfico Nacional (CC BY 4.0).</li><li>Balizas: OpenSeaMap (CC BY-SA).</li><li>Tipo de fondo: EMODnet Geology, 1:250.000, datos del IGME (CC BY 4.0).</li><li>Pecios: EMODnet Human Activities (CC BY 4.0), con datos del UK Hydrographic Office (Open Government Licence v3.0).</li><li>Vertidos: EMODnet Human Activities, AZTI (CC BY 4.0).</li></ul>`;
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || meta.remoto)) navigator.serviceWorker.register('sw.js').catch(() => { });
 else if (location.protocol !== 'https:') $('offTxt').textContent = 'Para guardarla sin conexión y usar el GPS en el móvil, ábrela desde una dirección https (por ejemplo, GitHub Pages).';
 $('bOffline').onclick = async () => {
   if (!('caches' in window)) { toast('Este navegador no permite guardar teselas'); return; }
@@ -853,12 +926,29 @@ $('bOffline').onclick = async () => {
   toast(`Guardadas ${n} teselas de ortofoto`);
 };
 
+/* ============================== versión privada ============================== */
+$('pvEstado').textContent = PV.on ? 'Estás usando la versión privada, con el fondo detallado de 20 m.' : 'Estás usando la versión pública. Con la contraseña se abre el fondo detallado de 20 m.';
+$('pvForm').classList.toggle('hidden', PV.on); $('pvSalir').classList.toggle('hidden', !PV.on);
+if (PV.on) { $('dropNota').textContent = 'Más bajo señala más zonas; más alto, solo las caídas fuertes. No muestra piedras ni escalones pequeños.'; }
+$('pvForm').onsubmit = async ev => {
+  ev.preventDefault(); const b = $('pvEntrar'), m = $('pvMsg'), t = $('pvClave').value; if (!t.trim()) return;
+  b.disabled = true; m.textContent = 'Comprobando…';
+  try {
+    if (!window.crypto || !crypto.subtle || !window.DecompressionStream) throw new Error('navegador');
+    const buf = await PV.archivo(), k = await PV.derivar(t, buf); await PV.abrir(k, buf); await PV.guardar(k);
+    $('pvClave').value = ''; m.textContent = 'Correcta. Abriendo la versión privada…'; location.reload(); return;
+  } catch (e) { m.textContent = e.name === 'OperationError' ? 'Contraseña incorrecta.' : e.message === 'navegador' ? 'Este navegador no puede abrir la versión privada. Actualízalo.' : 'No se pudo cargar. Comprueba la conexión y prueba otra vez.'; }
+  b.disabled = false;
+};
+$('pvSalir').onclick = async () => { try { await PV.borrar(); location.reload(); } catch (e) { toast('No se pudo cambiar de versión'); } };
+if (PV.fallo) toast(PV.fallo, 6000);
+
 /* ============================== arranque ============================== */
 paintSegs(); paintFish(); paintChecks(); legend(); paint3d(); exNote(); buildBan(); showBan(); drawDrop(); showHud(); gmaps();
 $('sPitch').value = Math.round(map.getPitch()); $('vPitch').textContent = Math.round(map.getPitch()) + '°';
 map.setLayoutProperty('hs', 'visibility', S.hs ? 'visible' : 'none');
 map.setLayoutProperty('seamark', 'visibility', S.sea ? 'visible' : 'none');
-setTerrain(); applyBase(); showPlaces(); drawMarks(); contours(); readout(); strip();
+setTerrain(); applyBase(); showPlaces(); showFondo(); showPts('pecios'); showPts('vertidos'); drawMarks(); contours(); readout(); strip();
 $('sRot').value = 0; $('vRot').textContent = '0°';
 loadWx();
 splashOff();
