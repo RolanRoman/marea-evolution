@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A1E2E">
+<title>Marea Evolution</title>
+<meta name="author" content="Rolan Roman Evolution Engineering">
+<meta name="description" content="Mapa 3D del fondo, mareas y previsión para la pesca en las Rías Baixas.">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css" onerror="this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
+<link rel="stylesheet" href="style.css?v=051">
+</head>
+<body>
+<div id="splash" role="status" aria-label="Cargando Marea Evolution"><img src="logo.png" alt="Marea Evolution" width="720" height="620"><p>Desarrollada por<b>Rolan Roman Evolution Engineering</b></p></div>
+<script>
+/* pantalla de inicio: al menos 1,8 s; si algo falla, se quita sola */
+(() => { const t0 = Date.now(), el = document.getElementById('splash'); let done = false;
+  window.splashOff = () => { if (done) return; done = true; setTimeout(() => { el.classList.add('off'); setTimeout(() => el.remove(), 500); }, Math.max(0, 1800 - (Date.now() - t0))); };
+  setTimeout(window.splashOff, 15000); })();
+</script>
+<div id="map" aria-label="Mapa del fondo"></div>
+
+<header id="top">
+  <label class="pill zone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9c3-3 5-3 8 0s5 3 8 0 4-3 4-3M2 15c3-3 5-3 8 0s5 3 8 0 4-3 4-3"/></svg>
+    <select id="zone" aria-label="Zona"></select></label>
+  <button id="bGps" class="pill gps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8z"/></svg><span>Activar GPS</span></button>
+</header>
+<div id="fish" class="card" role="group" aria-label="Modo de pesca"><button data-f="sub">Pesca submarina</button><button data-f="cana">Pesca deportiva</button></div>
+<div id="nav" class="card hidden"><b id="spd">–</b><small>kn</small><b id="hdg">–°</b><span id="navDepth"></span></div>
+<div id="readout" class="card hidden">Cargando fondo…</div>
+<svg id="cross" class="hidden" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3v7M14 18v7M3 14h7M18 14h7" stroke="#fff" stroke-width="3"/><path d="M14 3v7M14 18v7M3 14h7M18 14h7" stroke="#0A1E2E" stroke-width="1.2"/></svg>
+
+<div id="right">
+  <button class="rb" id="bNorth" aria-label="Orientar al norte"><svg viewBox="0 0 24 24" id="needle"><path d="M12 3 16 12h-8z" fill="#E25B4B" stroke="none"/><path d="M12 21 8 12h8z" fill="#fff" stroke="none"/><text x="12" y="9.2" font-size="5.5" text-anchor="middle" fill="#fff" stroke="none" font-weight="700">N</text></svg></button>
+  <button class="rb" id="bIn" aria-label="Acercar">+</button>
+  <button class="rb" id="bOut" aria-label="Alejar">−</button>
+  <button class="rb t" id="b3d" aria-label="Cambiar entre 2D y 3D">3D</button>
+  <button class="rb mark" id="bMark" aria-label="Marcar"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></button>
+</div>
+
+<div id="bl">
+  <div id="banChip" class="chip ban hidden"><i class="hatch"></i><span id="banTxt"></span></div>
+  <div id="srcChip" class="chip">PNOA · IGN</div>
+  <div id="legend" class="card"></div>
+</div>
+<button id="strip" class="card hidden" aria-label="Abrir la semana">Cargando tiempo y mar…</button>
+
+<nav id="tabs" class="card">
+  <button data-p="pSemana"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/></svg>Semana</button>
+  <button data-p="pCapas"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 12.5 10 5 10-5M2 16.5l10 5 10-5"/></svg>Capas</button>
+  <button data-p="pPerfil"><svg viewBox="0 0 24 24"><path d="M3 20V4M3 20h18M6 15l4-5 4 3 6-7"/></svg>Perfil</button>
+  <button data-p="pMarcas"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Marcas</button>
+  <button data-p="pMas"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Más</button>
+</nav>
+<p id="disc">Uso exploratorio · No apto para navegar</p>
+
+<!-- ========================= SEMANA ========================= -->
+<section class="panel" id="pSemana" aria-label="Semana">
+  <div class="ph"><h2>Semana · <span id="semZona"></span></h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <div class="mrow"><span>Mareas</span><select id="port" aria-label="Puerto de marea"><option value="3">Vigo</option><option value="15">Marín</option><option value="13">Pontevedra</option><option value="10">A Guarda</option></select><button class="ghost" id="bUpd">Actualizar</button></div>
+  <div class="days" id="days"></div>
+  <p class="note" id="daysNote"></p>
+  <button class="bestc" id="bestCard"></button>
+  <details id="dLows"><summary>Comparar bajamares de la semana</summary><div id="lows"></div></details>
+  <div class="tidehead"><b id="semTime">–</b><span id="semTide"></span></div>
+  <svg id="tideCurve" viewBox="0 0 360 96" preserveAspectRatio="none" role="img" aria-label="Curva de marea del día"></svg>
+  <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span></span></div>
+  <label for="t" class="vh">Hora del día</label><input id="t" type="range" min="0" max="95" value="0">
+  <div class="sunrow"><span id="sunTxt"></span><span id="moonTxt"></span></div>
+  <p class="one" id="wxOne"></p>
+  <p class="note warnc" id="dayLegal"></p>
+  <div class="ext" id="ext"></div>
+  <div class="enpunto"><b id="enPunto">En el punto –</b><small id="enPuntoN"></small></div>
+  <div class="srcbox" id="msxBox"></div>
+  <h3 class="big" id="modelHead"></h3>
+  <div class="cards" id="wxCards"></div>
+  <p class="note" id="consulta"></p>
+  <p class="note" id="orderNote"></p>
+  <div class="warnbox">Una comparación favorable puede coincidir con mar peligrosa. Comprueba las condiciones y la normativa local.</div>
+  <div class="chk" data-fish="sub"><span><b>Calendario de pesca submarina de Galicia</b><i id="legalTxt"></i></span><button class="sw" id="swLegal" aria-label="Calendario de pesca submarina de Galicia"></button></div>
+  <details id="dPlan"><summary>Semana por horas · mejor zona</summary>
+    <div id="best"></div>
+    <div class="scroll"><div class="pg" id="planGrid"></div></div>
+    <p class="note" data-fish="cana">Nota de 0 a 100 para la mejor zona de cada hora con luz: abrigo del viento, ola que entra de mar abierto, corriente y veriles cerca. No recomienda el Parque Nacional. Toca una casilla para verla en el mapa.</p>
+    <p class="note" data-fish="sub">Nota de 0 a 100 para la mejor zona de cada hora, fuera de las zonas en rojo: abrigo del viento por la forma de la costa, ola que entra de mar abierto, profundidad útil con marea, corriente y momento de marea. Toca una casilla para verla en el mapa.</p>
+  </details>
+  <details id="dTabla"><summary>Tabla de 48 horas</summary><div class="scroll" id="wxTable"></div></details>
+  <details data-fish="cana"><summary>Normas de la pesca con caña</summary>
+    <p class="note">Galicia (Decreto 211/1999 y Orden de 17 de septiembre de 2009): hace falta licencia de pesca de superficie. Se puede pescar todos los días del año; desde barco, solo entre la salida y la puesta de sol. Máximo dos cañas y seis anzuelos por licencia, y 5 kg por persona y día (2 pulpos).</p>
+    <p class="note">Mantén al menos 100 m de las playas con bañistas, de los pesqueros faenando y de las artes profesionales balizadas. La orden remite además a reglas más estrictas, de 250 m y con prohibición en puertos y canales, que conviene confirmar.</p>
+    <p class="note">Prohibida en el Parque Nacional de las Illas Atlánticas. Es un resumen orientativo y la norma puede haber cambiado: confírmala con la Consellería do Mar antes de salir.</p>
+  </details>
+  <details data-fish="sub"><summary>Calendario y zonas de pesca</summary>
+    <p class="note">Galicia (Orden de 17 de septiembre de 2009, DOG nº 188): pesca submarina solo de orto a ocaso, los sábados, domingos y festivos estatales y autonómicos, de Jueves Santo a Domingo de Resurrección y todos los días del 1 de mayo al 30 de septiembre. Límite de 5 kg por persona y día (2 pulpos). Prohibida en el Parque Nacional de las Illas Atlánticas (Cíes, Ons, Sálvora, Cortegada) y en el interior de las rías y puertos que marca la orden.</p>
+    <p class="note">Las zonas en rojo son aproximadas y no cubren todas las prohibiciones (puertos, bateas, balizamientos de playa). Confirma la norma vigente con la Consellería do Mar antes de salir.</p>
+  </details>
+  <details><summary>Cómo se comparan las horas</summary>
+    <p class="note" data-fish="cana">Para cada hora con luz se busca la zona con mejor nota: poco viento según el abrigo de la costa, poca ola de mar abierto, corriente baja y un veril cerca. No mide si hay peces ni si el sitio es accesible desde tierra. La comparación es relativa: el mejor momento de una semana mala sigue siendo malo.</p>
+    <p class="note" data-fish="sub">Para cada hora con luz y día permitido se busca la zona con mejor nota: poco viento sobre el agua según la distancia libre que tiene para levantar mar (abrigo de la costa), poca ola de mar abierto entrando en esa zona, profundidad entre 2 y 25 m con la marea de esa hora, corriente baja y cerca del repunte de la marea. La comparación es relativa: el mejor momento de una semana mala sigue siendo malo.</p>
+  </details>
+  <div class="row"><button class="ghost" id="bNow">Ahora</button><button class="ghost" id="bPrev">−1 h</button><button class="ghost" id="bNext">+1 h</button></div>
+</section>
+
+<!-- ========================= CAPAS ========================= -->
+<section class="panel" id="pCapas" aria-label="Capas y relieve">
+  <div class="ph"><h2>Capas y relieve</h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <div class="bancard">
+    <div class="chk"><span><b><i class="hatch"></i>Zonas prohibidas</b><i id="banSub"></i></span><button class="sw" data-c="ban" aria-label="Zonas prohibidas"></button></div>
+    <button class="wide banb" id="bNorma">Ver límites y normativa</button>
+    <div id="normaTxt" class="note hidden"></div>
+  </div>
+  <div class="chk"><span>Ortofoto en tierra<i>PNOA · IGN y comunidades autónomas</i></span><button class="sw" data-c="orto" aria-label="Ortofoto en tierra"></button></div>
+  <div class="chk"><span>Detalle HD al acercar<i>El IGN recibe la zona visible al pedir las fotos. Sin conexión se usa la imagen guardada.</i></span><button class="sw" data-c="hd" aria-label="Detalle HD al acercar"></button></div>
+  <a class="glink" id="gmaps" target="_blank" rel="noopener">Ver el centro en Google Maps</a>
+  <div class="seg" id="mode"><button data-m="depth">Profundidad</button><button data-m="slope">Pendiente</button><button data-m="bpi">Relieve</button></div>
+  <div id="modeBar"></div>
+  <p class="note" id="modeNote"></p>
+  <h3>Intervalo entre curvas</h3>
+  <div class="seg" id="step"><button data-s="0">Auto</button><button data-s="0.5">0,5 m</button><button data-s="1">1 m</button><button data-s="2">2 m</button><button data-s="5">5 m</button></div>
+  <div class="chk"><span>Cotas en el mapa <em class="qt">10</em></span><button class="sw" data-c="cotas" aria-label="Cotas en el mapa"></button></div>
+  <h3>Resaltar profundidades</h3>
+  <div class="seg" id="hl"><button data-h="0">Todo</button><button data-h="5">5 m</button><button data-h="10">10 m</button><button data-h="15">15 m</button><button data-h="20">20 m</button></div>
+  <div class="sl"><div class="h"><label for="sPitch">Inclinación</label><span id="vPitch"></span></div><input id="sPitch" type="range" min="0" max="80" step="1"></div>
+  <div class="sl"><div class="h"><label for="sRot">Giro</label><span id="vRot"></span></div><input id="sRot" type="range" min="-180" max="180" step="1"></div>
+  <div class="sl"><div class="h"><label for="sEx">Exageración del fondo</label><span id="vEx"></span></div><input id="sEx" type="range" min="1" max="30" step="1"></div>
+  <p class="note" id="exNote"></p>
+  <div class="chk"><span><em class="q ln" style="--c:#fff"></em>Curvas de profundidad</span><button class="sw" data-c="curves" aria-label="Curvas de profundidad"></button></div>
+  <div class="chk"><span>Nombres de lugares <em class="qt">Vigo</em></span><button class="sw" data-c="places" aria-label="Nombres de lugares"></button></div>
+  <div id="checks"></div>
+  <div class="sl" data-fish="cana"><div class="h"><label for="sDrop">Señalar veriles desde</label><span id="vDrop"></span></div><input id="sDrop" type="range" min="2" max="12" step="1"><p class="note">Más bajo señala más zonas; más alto, solo las caídas fuertes. El mapa de base tiene un detalle de unos 115 m: no muestra piedras ni escalones pequeños.</p></div>
+  <div class="sl" data-fish="sub"><div class="h"><label for="sRmin"><em class="q" style="--c:#2EE6F0"></em>Tu rango de buceo</label><span id="vRange"></span></div>
+    <div class="two"><input id="sRmin" type="range" min="0" max="40" step="1" aria-label="Desde"><input id="sRmax" type="range" min="1" max="45" step="1" aria-label="Hasta"></div></div>
+  <div class="sl"><div class="h"><label for="sLimit"><em class="q" style="--c:#DE483A"></em>Poco fondo</label><span id="vLimit"></span></div><input id="sLimit" type="range" min="0" max="15" step="0.5"></div>
+  <div class="sl"><div class="h"><label for="sOpa">Opacidad del color</label><span id="vOpa"></span></div><input id="sOpa" type="range" min="20" max="100" step="5"></div>
+  <h3>Mapa base en tierra</h3>
+  <div class="seg" id="base"><button data-b="pnoa">Ortofoto</button><button data-b="esri">Satélite</button><button data-b="osm">Calles</button><button data-b="relieve">Gris</button></div>
+  <button class="wide" id="bReset">Restablecer vista</button>
+</section>
+
+<section class="panel" id="pPerfil" aria-label="Perfil del fondo">
+  <div class="ph"><h2>Perfil del fondo</h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <p class="note" id="profNote">Toca dos puntos del mapa para ver el corte del fondo entre ellos.</p>
+  <svg id="profile" viewBox="0 0 360 170" role="img" aria-label="Perfil de profundidad"></svg>
+  <button class="wide" id="bProfClear">Borrar perfil</button>
+</section>
+
+<section class="panel" id="pMarcas" aria-label="Mis marcas">
+  <div class="ph"><h2>Mis marcas</h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <p class="note">Toca el mapa y guarda un punto con el nombre que quieras.</p>
+  <button class="wide" id="bMarkGps">Marcar mi posición GPS</button>
+  <div id="mkList"></div>
+  <h3>Recorridos</h3>
+  <button class="wide" id="bRec">Empezar a grabar recorrido</button>
+  <div id="trList"></div>
+  <div class="row"><button class="ghost" id="bGeo">Copiar marcas (GeoJSON)</button><button class="ghost" id="bGpx">Copiar recorridos (GPX)</button></div>
+  <p class="note">Las marcas se guardan en este navegador. Exporta una copia antes de borrar los datos del sitio.</p>
+</section>
+
+<section class="panel" id="pMas" aria-label="Más">
+  <div class="ph"><h2>Uso y datos</h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <div class="about"><img src="logo.png" alt="" width="72" height="62"><span><b>Marea Evolution</b> · v0.5<br>Desarrollada por Rolan Roman Evolution Engineering</span></div>
+  <h3>Unidades de viento</h3>
+  <div class="seg" id="unit"><button data-u="kn">Nudos</button><button data-u="kmh">km/h</button></div>
+  <h3>Sin conexión</h3>
+  <p class="note" id="offTxt">Abierta desde una dirección https, la app se guarda en el móvil al primer uso. Con «Añadir a pantalla de inicio» se abre como una app.</p>
+  <button class="wide" id="bOffline">Guardar la ortofoto de esta vista para usarla sin cobertura</button>
+  <h3>Controles</h3>
+  <p class="note">Arrastra para moverte. Con dos dedos acercas, giras e inclinas. Toca un punto para leer su profundidad y guardarlo como marca. En Capas cambias el modo, las curvas, la inclinación y la exageración.</p>
+  <h3>Datos</h3>
+  <div id="sources" class="note"></div>
+  <p class="note">Orientativo. No sustituye a la carta náutica oficial ni al criterio en el agua.</p>
+</section>
+<div id="toast" role="status"></div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script>window.maplibregl || document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>')</script>
+<script src="vendor/d3-array.js"></script>
+<script>window.d3 && d3.extent || document.write('<script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"><\/script>')</script>
+<script src="vendor/d3-contour.js"></script>
+<script>window.d3 && d3.contours || document.write('<script src="https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js"><\/script>')</script>
+<script src="vendor/suncalc.js"></script>
+<script>window.SunCalc || document.write('<script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"><\/script>')</script>
+<script src="app.js"></script>
+</body>
+</html>
