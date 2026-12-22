@@ -755,7 +755,7 @@ $('bUpd').onclick = async () => {
   try { TIDES = await (await fetch('data/tides.json', { cache: 'no-store' })).json(); EV = tideEv(); } catch (e) { }
   try { const m = await (await fetch('data/meteosix.json', { cache: 'no-store' })).json(); if (m.points && m.points.length) { MSX = m; MSX.points.forEach(p => p.ix = new Map(p.t.map((s, i) => [s, i]))); } } catch (e) { }
   await loadWx();
-  toast(srv ? `Actualizado · mareas ${srv.mareas ? 'sí' : 'no'} · MeteoGalicia ${srv.meteosix ? 'sí' : 'no'}` : 'Previsión actualizada (las mareas se renuevan desde el ordenador)', 3500);
+  toast(srv ? `Actualizado · mareas ${srv.mareas ? 'sí' : 'no'} · MeteoGalicia ${srv.meteosix ? 'sí' : 'no'}` : MSX ? `Actualizado · datos de MeteoGalicia del ${MSX.built.slice(8, 10)}/${MSX.built.slice(5, 7)} a las ${MSX.built.slice(11, 16)}` : 'Previsión actualizada', 3500);
 };
 
 /* ============================== zonas prohibidas (aproximadas) ============================== */
