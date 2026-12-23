@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#0A1E2E">
 <title>Marea Evolution</title>
 <meta name="author" content="Rolan Roman Evolution Engineering">
-<meta name="description" content="Mapa 3D del fondo, mareas y previsión para la pesca en las Rías Baixas.">
+<meta name="description" content="Mapa 3D del fondo, mareas y previsión para la pesca en la costa de Galicia.">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css" onerror="this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
-<link rel="stylesheet" href="style.css?v=055">
+<link rel="stylesheet" href="style.css?v=060">
 </head>
 <body>
 <div id="splash" role="status" aria-label="Cargando Marea Evolution"><img src="logo.png" alt="Marea Evolution" width="720" height="620"><p>Desarrollada por<b>Rolan Roman Evolution Engineering</b></p></div>
@@ -60,7 +60,8 @@
 <!-- ========================= SEMANA ========================= -->
 <section class="panel" id="pSemana" aria-label="Semana">
   <div class="ph"><h2>Semana · <span id="semZona"></span></h2><button class="x" aria-label="Cerrar">✕</button></div>
-  <div class="mrow"><span>Mareas</span><select id="port" aria-label="Puerto de marea"><option value="3">Vigo</option><option value="15">Marín</option><option value="13">Pontevedra</option><option value="10">A Guarda</option></select><button class="ghost" id="bUpd">Actualizar</button></div>
+  <div class="mrow"><span>Mareas</span><select id="port" aria-label="Puerto de marea"></select><button class="ghost" id="bUpd">Actualizar</button></div>
+  <p class="note" id="portNota"></p>
   <div class="days" id="days"></div>
   <p class="note" id="daysNote"></p>
   <button class="bestc" id="bestCard"></button>
@@ -84,17 +85,17 @@
   <details id="dPlan"><summary>Semana por horas · mejor zona</summary>
     <div id="best"></div>
     <div class="scroll"><div class="pg" id="planGrid"></div></div>
-    <p class="note" data-fish="cana">Nota de 0 a 100 para la mejor zona de cada hora con luz: abrigo del viento, ola que entra de mar abierto, corriente y veriles cerca. No recomienda el Parque Nacional. Toca una casilla para verla en el mapa.</p>
+    <p class="note" data-fish="cana">Nota de 0 a 100 para la mejor zona de cada hora con luz: abrigo del viento, ola que entra de mar abierto, corriente y veriles cerca. No recomienda las zonas cerradas a la caña. Toca una casilla para verla en el mapa.</p>
     <p class="note" data-fish="sub">Nota de 0 a 100 para la mejor zona de cada hora, fuera de las zonas en rojo: abrigo del viento por la forma de la costa, ola que entra de mar abierto, profundidad útil con marea, corriente y momento de marea. Toca una casilla para verla en el mapa.</p>
   </details>
   <details id="dTabla"><summary>Tabla de 48 horas</summary><div class="scroll" id="wxTable"></div></details>
   <details data-fish="cana"><summary>Normas de la pesca con caña</summary>
     <p class="note">Galicia (Decreto 211/1999 y Orden de 17 de septiembre de 2009): hace falta licencia de pesca de superficie. Se puede pescar todos los días del año; desde barco, solo entre la salida y la puesta de sol. Máximo dos cañas y seis anzuelos por licencia, y 5 kg por persona y día (2 pulpos).</p>
     <p class="note">Mantén al menos 100 m de las playas con bañistas, de los pesqueros faenando y de las artes profesionales balizadas. La orden remite además a reglas más estrictas, de 250 m y con prohibición en puertos y canales, que conviene confirmar.</p>
-    <p class="note">Prohibida en el Parque Nacional de las Illas Atlánticas. Es un resumen orientativo y la norma puede haber cambiado: confírmala con la Consellería do Mar antes de salir.</p>
+    <p class="note">Prohibida en el Parque Nacional de las Illas Atlánticas y en las áreas cerradas de las reservas marinas de Os Miñarzos y Ría de Cedeira. Es un resumen orientativo y la norma puede haber cambiado: confírmala con la Consellería do Mar antes de salir.</p>
   </details>
   <details data-fish="sub"><summary>Calendario y zonas de pesca</summary>
-    <p class="note">Galicia (Orden de 17 de septiembre de 2009, DOG nº 188): pesca submarina solo de orto a ocaso, los sábados, domingos y festivos estatales y autonómicos, de Jueves Santo a Domingo de Resurrección y todos los días del 1 de mayo al 30 de septiembre. Límite de 5 kg por persona y día (2 pulpos). Prohibida en el Parque Nacional de las Illas Atlánticas (Cíes, Ons, Sálvora, Cortegada) y en el interior de las rías y puertos que marca la orden.</p>
+    <p class="note">Galicia (Orden de 17 de septiembre de 2009, DOG nº 188): pesca submarina solo de orto a ocaso, los sábados, domingos y festivos estatales y autonómicos, de Jueves Santo a Domingo de Resurrección y todos los días del 1 de mayo al 30 de septiembre. Límite de 5 kg por persona y día (2 pulpos). Prohibida en el Parque Nacional de las Illas Atlánticas (Cíes, Ons, Sálvora, Cortegada), en las reservas marinas de Os Miñarzos y Ría de Cedeira, a menos de 250 m de algunas islas (Sisargas, Lobeiras, Basoñas, Aguillóns, Coelleira, Farallóns y Ansarón) y en el interior de las rías y puertos que marca la orden.</p>
     <p class="note">Las zonas en rojo siguen las coordenadas oficiales, pero no cubren todas las prohibiciones: puertos, canales de navegación y 250 m alrededor de playas con bañistas, artes de pesca y barcos profesionales. Confirma la norma vigente con la Consellería do Mar antes de salir.</p>
   </details>
   <details><summary>Cómo se comparan las horas</summary>
@@ -128,7 +129,7 @@
   <div class="sl"><div class="h"><label for="sEx">Exageración del fondo</label><span id="vEx"></span></div><input id="sEx" type="range" min="1" max="30" step="1"></div>
   <p class="note" id="exNote"></p>
   <div class="chk"><span><em class="q ln" style="--c:#fff"></em>Curvas de profundidad</span><button class="sw" data-c="curves" aria-label="Curvas de profundidad"></button></div>
-  <div class="chk"><span>Nombres de lugares <em class="qt">Vigo</em></span><button class="sw" data-c="places" aria-label="Nombres de lugares"></button></div>
+  <div class="chk"><span>Nombres de lugares</span><button class="sw" data-c="places" aria-label="Nombres de lugares"></button></div>
   <div id="checks"></div>
   <div class="sl" data-fish="cana"><div class="h"><label for="sDrop">Señalar veriles desde</label><span id="vDrop"></span></div><input id="sDrop" type="range" min="2" max="12" step="1"><p class="note" id="dropNota">Más bajo señala más zonas; más alto, solo las caídas fuertes. El mapa de base tiene un detalle de unos 115 m: no muestra piedras ni escalones pequeños.</p></div>
   <div class="sl" data-fish="sub"><div class="h"><label for="sRmin"><em class="q" style="--c:#2EE6F0"></em>Tu rango de buceo</label><span id="vRange"></span></div>
@@ -149,34 +150,103 @@
 
 <section class="panel" id="pMarcas" aria-label="Mis marcas">
   <div class="ph"><h2>Mis marcas</h2><button class="x" aria-label="Cerrar">✕</button></div>
-  <p class="note">Toca el mapa y guarda un punto con el nombre que quieras.</p>
-  <button class="wide" id="bMarkGps">Marcar mi posición GPS</button>
+  <p class="note">Toca el mapa y elige qué guardar: una marca, un punto de interés o una captura.</p>
+  <button class="wide" id="bMarkGps">Guardar en mi posición GPS</button>
+  <details class="dia"><summary>Tu diario de pesca</summary><div id="diario"></div></details>
+  <details class="dia"><summary>¿Influye la luna en la pesca?</summary><div id="lunaInfo">
+    <p><b>En las lonjas gallegas no se nota.</b> Hemos comparado las ventas diarias de 2021 a 2026 en todas las lonjas de Galicia, de Vigo a Ribadeo, de pulpo, choco, calamar, lubina, sargo, maragota, abadejo, faneca, congrio, salmonete y nécora. La luna explica menos de un 1 % de las diferencias entre días, algo que también consigue un ciclo inventado de otra duración.</p>
+    <ul>
+      <li>Miramos toda Galicia junta y también el norte y el sur por separado: ninguna especie se distingue del azar. La prueba habría detectado cambios de entre un 16 y un 28 %, según la especie. Un efecto más pequeño podría existir.</li>
+      <li>Son ventas de barcos profesionales, no capturas por hora. En pesca submarina o con caña podría ser distinto.</li>
+      <li>En otros sitios sí se ha visto, y pequeño: con 341.959 capturas de lucio americano a caña, pescar solo los mejores días de luna daba un 5 % más (<a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4037224/" target="_blank" rel="noopener">Vinson y Angradi, 2014</a>). En atunes, tiburones y rayas no se vio relación clara; en pez espada, sí (<a href="https://billfish.org/wp-content/uploads/2025/01/Andrzejaczek-2024-Lunar-cycle-effects-on-pelagic-predators-and-fisheries-insights-into-tuna-billfish-sharks-and-rays.pdf" target="_blank" rel="noopener">revisión de 2024</a>).</li>
+      <li>La luna manda en las mareas vivas y muertas, y con ellas cambia la corriente. Por eso el diario guarda las dos cosas.</li>
+    </ul>
+    <p>Lo que mejor te lo dirá son tus propias salidas: apúntalas todas, también las malas.</p>
+    <p class="note">Datos de ventas: <a href="https://www.pescadegalicia.gal/informe-notasventa/agregation" target="_blank" rel="noopener">Pesca de Galicia, Xunta de Galicia</a>. Análisis propio.</p>
+  </div></details>
+  <div class="seg" id="mkF" style="margin-top:12px"></div>
   <div id="mkList"></div>
   <h3>Recorridos</h3>
   <button class="wide" id="bRec">Empezar a grabar recorrido</button>
   <div id="trList"></div>
   <div class="row"><button class="ghost" id="bGeo">Copiar marcas (GeoJSON)</button><button class="ghost" id="bGpx">Copiar recorridos (GPX)</button></div>
-  <p class="note">Las marcas se guardan en este navegador. Exporta una copia antes de borrar los datos del sitio.</p>
+  <h3>Copia de seguridad</h3>
+  <div class="row"><button class="ghost" id="bCopia">Guardar copia</button><button class="ghost" id="bTraer">Recuperar copia</button><input type="file" id="fTraer" accept=".json,application/json" hidden></div>
+  <p class="note">Tus marcas y capturas solo están en este teléfono; nadie más las ve. Guarda una copia de vez en cuando: si borras los datos del navegador, se pierden.</p>
+</section>
+
+<section class="panel" id="pFicha" aria-label="Guardar">
+  <div class="ph"><h2 id="fTit">Guardar aquí</h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <div class="seg" id="fTipo"><button data-k="marca">Marca</button><button data-k="interes">Punto de interés</button><button data-k="captura">Captura</button></div>
+  <p class="note" id="fPos"></p>
+  <input class="fi" id="fName" maxlength="80" aria-label="Nombre">
+  <div id="fCap">
+    <div class="two"><label class="fl">Día y hora de inicio<input class="fi" type="datetime-local" id="fT"></label><label class="fl">Horas de pesca<input class="fi" id="fH" inputmode="decimal" placeholder="Ej.: 3"></label></div>
+    <div class="seg" id="fMod" style="margin-top:10px"><button data-v="sub">Pesca submarina</button><button data-v="cana">Con caña</button></div>
+    <h3>Qué has pescado</h3>
+    <p id="fSum"></p>
+    <input class="fi" id="fQ" type="search" placeholder="Buscar especie" aria-label="Buscar especie">
+    <button class="ghost" id="fOtra" hidden></button>
+    <div id="fEsp"></div>
+    <label class="fl">Peso total en kg (opcional)<input class="fi" id="fKg" inputmode="decimal"></label>
+    <h3>Condiciones de ese momento</h3>
+    <div id="fCond"></div>
+    <p class="note">La lista sirve para anotar, no dice qué está permitido. Mira antes las vedas y las <a href="https://www.pescadegalicia.gal/gl/tallas-minimas" target="_blank" rel="noopener">tallas mínimas</a>.</p>
+  </div>
+  <textarea class="fi" id="fNote" rows="2" maxlength="1000" placeholder="Notas (opcional)" aria-label="Notas"></textarea>
+  <button class="wide ok" id="fOk">Guardar</button>
 </section>
 
 <section class="panel" id="pMas" aria-label="Más">
   <div class="ph"><h2>Uso y datos</h2><button class="x" aria-label="Cerrar">✕</button></div>
-  <div class="about"><img src="logo.png" alt="" width="72" height="62"><span><b>Marea Evolution</b> · v0.7<br>Desarrollada por Rolan Roman Evolution Engineering</span></div>
+  <div class="about"><img src="logo.png" alt="" width="72" height="62"><span><b>Marea Evolution</b> · v0.12<br>Desarrollada por Rolan Roman Evolution Engineering</span></div>
+  <button class="wide guia" id="bGuia">Guía: qué puedes hacer con la app</button>
   <h3>Versión privada</h3>
   <p class="note" id="pvEstado"></p>
   <form id="pvForm" class="row"><label for="pvClave" class="vh">Contraseña</label><input id="pvClave" type="password" placeholder="Contraseña" autocomplete="current-password" autocapitalize="none" spellcheck="false"><button class="ghost" id="pvEntrar">Entrar</button><p class="note" id="pvMsg" role="status"></p></form>
   <button class="wide hidden" id="pvSalir">Volver a la versión pública</button>
   <h3>Unidades de viento</h3>
   <div class="seg" id="unit"><button data-u="kn">Nudos</button><button data-u="kmh">km/h</button></div>
-  <h3>Sin conexión</h3>
-  <p class="note" id="offTxt">Abierta desde una dirección https, la app se guarda en el móvil al primer uso. Con «Añadir a pantalla de inicio» se abre como una app.</p>
-  <button class="wide" id="bOffline">Guardar la ortofoto de esta vista para usarla sin cobertura</button>
-  <h3>Controles</h3>
-  <p class="note">Arrastra para moverte. Con dos dedos acercas, giras e inclinas. Toca un punto para leer su profundidad y guardarlo como marca. En Capas cambias el modo, las curvas, la inclinación y la exageración.</p>
+  <h3 class="big" id="offTit">Usar sin cobertura</h3>
+  <p class="note" id="offTxt">Descarga con wifi las zonas donde pescas. Después la app funciona solo con el GPS: fondo, zonas prohibidas, mareas de unas 3 semanas, previsión de unos 4 días y foto aérea de la costa. La previsión se renueva sola cuando abres la app con conexión.</p>
+  <div id="offBox">
+    <div class="chk"><span>Fotos con más detalle<i>Se ve mejor de cerca, pero ocupa unas tres o cuatro veces más</i></span><button class="sw" id="offHd" aria-pressed="false" aria-label="Fotos con más detalle"></button></div>
+    <div id="offList"></div>
+    <button class="wide" id="offTodo">Descargar toda Galicia</button>
+    <p class="note" id="offEsp"></p>
+    <p class="note">Deja la app abierta mientras descarga; si se corta, sigue donde estaba. Los fondos «Satélite» y «Calles» y las balizas necesitan conexión. Fotos: PNOA © Instituto Geográfico Nacional (CC BY 4.0).</p>
+  </div>
   <h3>Datos</h3>
   <div id="sources" class="note"></div>
   <p class="note">Orientativo. No sustituye a la carta náutica oficial ni al criterio en el agua.</p>
 </section>
+<!-- GUIA -->
+<section class="panel" id="pGuia" aria-label="Guía de la app">
+  <div class="ph"><h2>Cómo usar Marea Evolution</h2><button class="x" aria-label="Cerrar">✕</button></div>
+  <p class="gi">Te ayuda a decidir <b>dónde ir, cuándo ir y dónde no se puede pescar</b> en la costa gallega. Elige lo que practicas:</p>
+  <div class="seg" id="gSeg"><button data-g2="sub">Pesca submarina</button><button data-g2="cana">Pesca deportiva</button></div>
+  <div id="gCont">
+    <section class="gs"><h3 class="big">Lo básico</h3><img src="guia/punto.webp" alt="Ventana de un punto del mapa con su profundidad, su fondo y los botones de guardar" width="720" height="440" loading="lazy"><p>Arriba eliges la <b>zona</b> y el <b>modo de pesca</b>. Los colores del mar son la profundidad: claro, poco fondo; azul oscuro, mucho.</p><p><b>Toca cualquier punto</b> del agua para ver su profundidad con la marea, el tipo de fondo, si está prohibido y qué especies encajan. Desde ahí mismo lo guardas.</p></section>
+    <section class="gs" data-g="sub"><h3 class="big">1. Mira qué día y a qué hora</h3><img src="guia/semana_sub.webp" alt="Panel de la semana con los días, la curva de marea y el viento" width="720" height="440" loading="lazy"><p>En <b>Semana</b> tienes marea, viento, ola y luz de cada día. La app compara las horas con luz de los días permitidos y te dice cuáles pintan mejor.</p><p>Busca poca ola, poco viento y un momento cercano a la pleamar o la bajamar, cuando la corriente afloja.</p><button class="ghost" data-ir="sub:pSemana">Abrir Semana</button></section>
+    <section class="gs" data-g="cana"><h3 class="big">1. Mira qué día y a qué hora</h3><img src="guia/semana_cana.webp" alt="Panel de la semana con los días, la curva de marea y el viento" width="720" height="440" loading="lazy"><p>En <b>Semana</b> tienes marea, viento, ola y luz de cada día. La app compara las horas con luz y te dice cuáles pintan mejor.</p><p>Si vas a pescar desde roca, fíjate sobre todo en la ola: una hora con buena nota puede tener mar peligrosa en tu sitio.</p><button class="ghost" data-ir="cana:pSemana">Abrir Semana</button></section>
+    <section class="gs" data-g="sub"><h3 class="big">2. Comprueba si está permitido</h3><img src="guia/prohibido.webp" alt="Zona rayada en rojo sobre el mapa" width="720" height="440" loading="lazy"><p>Lo <b>rayado en rojo</b> está cerrado a la pesca submarina: rías interiores, Parque Nacional, reservas y alrededor de algunas islas. Los límites siguen las coordenadas oficiales.</p><p>No están dibujados los puertos, los canales ni los 250 m de las playas con bañistas. El calendario de días permitidos está en Semana.</p><button class="ghost" data-ir="sub:ban">Verlo en el mapa</button></section>
+    <section class="gs" data-g="cana"><h3 class="big">2. Comprueba si está permitido</h3><img src="guia/prohibido_cana.webp" alt="Zona rayada en rojo alrededor de las islas Cíes" width="720" height="440" loading="lazy"><p>Con caña, lo <b>rayado en rojo</b> son las aguas del Parque Nacional y las áreas cerradas de las reservas marinas.</p><p>No están dibujados los puertos, los canales ni la distancia a playas y barcos. Las normas de la caña están resumidas en Semana.</p><button class="ghost" data-ir="cana:ban">Verlo en el mapa</button></section>
+    <section class="gs" data-g="sub"><h3 class="big">3. Busca tu profundidad</h3><img src="guia/rango.webp" alt="Franja azul claro que marca los fondos dentro del rango de buceo" width="720" height="440" loading="lazy"><p>La capa <b>Tu rango de buceo</b> pinta en azul claro los fondos a los que bajas y apaga el resto, con la marea de la hora elegida. El rango lo pones tú en Capas.</p><p>Las curvas juntas señalan caídas; separadas, fondo llano.</p><button class="ghost" data-ir="sub:acc">Verlo en el mapa</button></section>
+    <section class="gs" data-g="cana"><h3 class="big">3. Encuentra los veriles</h3><img src="guia/veriles.webp" alt="Caídas de profundidad en amarillo, naranja y rojo" width="720" height="440" loading="lazy"><p>La capa <b>Veriles</b> marca dónde el fondo cae de golpe, un sitio donde suele moverse el pescado. Amarillo, caída suave; rojo, fuerte.</p><p>En Capas eliges desde cuántos metros de caída avisar.</p><button class="ghost" data-ir="cana:drop">Verlo en el mapa</button></section>
+    <section class="gs" data-g="cana"><h3 class="big">4. Mira el corte del fondo</h3><img src="guia/perfil.webp" alt="Corte del fondo entre dos puntos" width="720" height="440" loading="lazy"><p>Abre <b>Perfil</b> y toca dos puntos. Verás el fondo de lado entre ellos: dónde cae, dónde hay una meseta y a cuántos metros.</p><p>Sirve para saber a qué distancia de tu puesto empieza lo hondo.</p><button class="ghost" data-ir="cana:pPerfil">Abrir Perfil</button></section>
+    <section class="gs"><h3 class="big"><span data-g="sub">4</span><span data-g="cana">5</span>. Fondo y especies</h3><img src="guia/especies.webp" alt="Mapa con la probabilidad de una especie en tres colores" width="720" height="440" loading="lazy"><p>Activa <b>Dónde es probable cada especie</b> y elige una. La app cruza tipo de fondo, profundidad, relieve y exposición al mar.</p><p>Es una estimación: dice dónde encaja una especie, no que hoy esté allí. También puedes ver el tipo de fondo, el hábitat, los pecios y dónde vende la flota artesanal.</p><button class="ghost" data-ir=":prob">Verlo en el mapa</button></section>
+    <section class="gs"><h3 class="big"><span data-g="sub">5</span><span data-g="cana">6</span>. Zona ideal del día</h3><img src="guia/ideal.webp" alt="Costa pintada en verde, amarillo y rojo según la nota de la hora" width="720" height="440" loading="lazy"><p>Esta capa puntúa la costa para la hora elegida. Verde, mejor; rojo, peor; sin color, demasiado mar o demasiado fondo. <span data-g="sub">Cuenta el abrigo del viento y de la ola, la profundidad útil, la marea y la corriente.</span><span data-g="cana">Cuenta el abrigo del viento y de la ola, la corriente y los veriles cercanos.</span></p><p>Compara sitios entre sí. En un día malo, la mejor zona sigue siendo mala.</p><button class="ghost" data-ir=":ideal">Verlo en el mapa</button></section>
+    <section class="gs"><h3 class="big">En el agua, con el GPS</h3><img src="guia/gps.webp" alt="Posición en el mapa con velocidad, rumbo y profundidad" width="720" height="440" loading="lazy"><p>Pulsa <b>Activar GPS</b> para verte en el mapa con velocidad, rumbo y profundidad. Funciona sin cobertura; la primera posición puede tardar unos minutos, así que actívalo antes de salir.</p><p>En Marcas puedes grabar el recorrido. Mantén la pantalla encendida mientras grabas.</p></section>
+    <section class="gs"><h3 class="big">Guarda tus sitios y capturas</h3><img src="guia/captura.webp" alt="Ficha para apuntar una captura con sus especies" width="720" height="440" loading="lazy"><p>El botón naranja y el toque en el mapa guardan <b>marcas</b>, <b>puntos de interés</b> y <b>capturas</b>. En las capturas, la app añade sola la marea, la luna y el tiempo de ese momento.</p><p>Con varias salidas, <b>Tu diario</b> te enseña qué condiciones te han ido mejor. Todo queda solo en tu teléfono: guarda una copia de vez en cuando.</p><button class="ghost" data-ir=":pMarcas">Abrir Marcas</button></section>
+    <section class="gs"><h3 class="big">Antes de salir: descarga tu zona</h3><img src="guia/descarga.webp" alt="Lista de zonas con el botón de descargar" width="720" height="440" loading="lazy"><p>Con wifi, descarga en <b>Más → Usar sin cobertura</b> las zonas donde pescas. Después basta el GPS.</p><p>Abre la app con conexión el mismo día: así llevas la previsión más reciente.</p><button class="ghost" data-ir=":offTit">Ir a las descargas</button></section>
+    <section class="gs"><h3 class="big">Lo que la app no hace</h3><ul>
+      <li>No sirve para navegar. El fondo tiene celdas de unos 40 m y no muestra piedras sueltas ni bajos pequeños.</li>
+      <li>No sustituye a la norma vigente ni a los avisos de mala mar.</li>
+      <li data-g="sub">No cuida de ti: ve siempre con un compañero a la vista, con boya, y sube con margen.</li>
+      <li data-g="cana">No sabe si se puede bajar a pie a un sitio. En roca, no des la espalda al mar y lleva chaleco.</li></ul></section>
+  </div>
+</section>
+<!-- /GUIA -->
 <div id="toast" role="status"></div>
 
 <script src="vendor/maplibre-gl.js"></script>
