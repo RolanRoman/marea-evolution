@@ -1,0 +1,182 @@
+{
+"pecios": [
+{
+"n": "Afroditi P",
+"lat": 42.40767,
+"lon": -8.86967,
+"t": "carguero",
+"y": "1982",
+"d": null,
+"s": 11.0,
+"a": 0
+},
+{
+"n": "Nuevo Torre De Likona",
+"lat": 42.46217,
+"lon": -9.0165,
+"t": "arrastrero",
+"y": "1993",
+"d": null,
+"s": 12.0,
+"a": 0
+},
+{
+"n": "Cordero Gonzalez",
+"lat": 42.46667,
+"lon": -8.96667,
+"t": "pesquero",
+"y": "1975",
+"d": null,
+"s": 58.0,
+"a": 1
+},
+{
+"n": "Urmaya",
+"lat": 42.46667,
+"lon": -9.01333,
+"t": "buque a motor",
+"y": "1984",
+"d": null,
+"s": 0.0,
+"a": 1
+},
+{
+"n": null,
+"lat": 42.51033,
+"lon": -9.14017,
+"t": null,
+"y": null,
+"d": null,
+"s": 76.0,
+"a": 0
+},
+{
+"n": "Alejandro",
+"lat": 42.52157,
+"lon": -8.97881,
+"t": null,
+"y": "1958",
+"d": 35.0,
+"s": 40.0,
+"a": 0
+},
+{
+"n": null,
+"lat": 42.49467,
+"lon": -9.12,
+"t": null,
+"y": null,
+"d": 82.0,
+"s": 90.0,
+"a": 1
+},
+{
+"n": null,
+"lat": 42.56967,
+"lon": -8.86992,
+"t": null,
+"y": null,
+"d": null,
+"s": 13.0,
+"a": 0
+}
+],
+"vertidos": [
+{
+"n": "Cabo De Cruz (Boiro)",
+"lat": 42.6071,
+"lon": -8.8917,
+"y": "2022"
+},
+{
+"n": "Xobre (Pobra Do Caramiñal)",
+"lat": 42.6008,
+"lon": -8.9113,
+"y": "2022"
+},
+{
+"n": "Rianxo",
+"lat": 42.6449,
+"lon": -8.8212,
+"y": "2020"
+},
+{
+"n": "Corrubedo (Ribeira)",
+"lat": 42.5677,
+"lon": -9.0764,
+"y": "2022"
+},
+{
+"n": "Ribeira",
+"lat": 42.5296,
+"lon": -9.0461,
+"y": "2022"
+},
+{
+"n": "Cambados E Vilanova De Arousa",
+"lat": 42.5252,
+"lon": -8.8252,
+"y": "2022"
+},
+{
+"n": "Catoira",
+"lat": 42.6672,
+"lon": -8.7262,
+"y": "2022"
+},
+{
+"n": "O Grove",
+"lat": 42.5194,
+"lon": -8.8849,
+"y": "2022"
+},
+{
+"n": "Illa Da Toxa (Edar Privada)",
+"lat": 42.485,
+"lon": -8.8512,
+"y": "2012"
+},
+{
+"n": "San Vicente Do Mar (O Grove)",
+"lat": 42.4612,
+"lon": -8.9134,
+"y": "2022"
+},
+{
+"n": "Meaño",
+"lat": 42.4519,
+"lon": -8.8213,
+"y": "2022"
+},
+{
+"n": "Placeres (Pontevedra)",
+"lat": 42.4061,
+"lon": -8.7168,
+"y": "2020"
+},
+{
+"n": "Barrantes",
+"lat": 42.5062,
+"lon": -8.7742,
+"y": "2022"
+},
+{
+"n": "Vilagarcia De Arousa",
+"lat": 42.5913,
+"lon": -8.8412,
+"y": "2022"
+},
+{
+"n": "Illa De Arousa",
+"lat": 42.5588,
+"lon": -8.877,
+"y": "2022"
+},
+{
+"n": "Rianxo",
+"lat": 42.645,
+"lon": -8.8219,
+"y": "2022"
+}
+]
+}
