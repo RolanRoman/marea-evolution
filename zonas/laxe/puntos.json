@@ -1,0 +1,116 @@
+{
+"pecios": [
+{
+"n": "Wufflewood",
+"lat": 43.38217,
+"lon": -9.11817,
+"t": "yate",
+"y": "1979",
+"d": null,
+"s": 150.0,
+"a": 1
+},
+{
+"n": "Bayona",
+"lat": 43.39883,
+"lon": -8.8515,
+"t": "arrastrero",
+"y": "1970",
+"d": null,
+"s": 100.0,
+"a": 1
+},
+{
+"n": null,
+"lat": 43.165,
+"lon": -9.20317,
+"t": null,
+"y": null,
+"d": null,
+"s": 23.0,
+"a": 1
+},
+{
+"n": "Isabelita Iglesias",
+"lat": 43.19967,
+"lon": -9.19926,
+"t": null,
+"y": null,
+"d": null,
+"s": 40.0,
+"a": 0
+},
+{
+"n": "Os Tonechos (Probably)",
+"lat": 43.33855,
+"lon": -8.69145,
+"t": "arrastrero",
+"y": "1991",
+"d": null,
+"s": 3.0,
+"a": 0
+},
+{
+"n": "Hms Serpent (Possibly)",
+"lat": 43.19205,
+"lon": -9.1745,
+"t": null,
+"y": "1890",
+"d": null,
+"s": 20.0,
+"a": 0
+},
+{
+"n": "Maria L (Possibly)",
+"lat": 43.19974,
+"lon": -9.13281,
+"t": "vapor",
+"y": "1950",
+"d": null,
+"s": 2.0,
+"a": 0
+},
+{
+"n": "Alecos",
+"lat": 43.20176,
+"lon": -9.15708,
+"t": "vapor",
+"y": "1935",
+"d": null,
+"s": 20.0,
+"a": 0
+}
+],
+"vertidos": [
+{
+"n": "Lodeiro (Cabana de Bergantiños)",
+"lat": 43.2163,
+"lon": -8.9473,
+"y": "2022"
+},
+{
+"n": "Laxe",
+"lat": 43.2559,
+"lon": -9.0014,
+"y": "2022"
+},
+{
+"n": "Malpica",
+"lat": 43.3242,
+"lon": -8.8031,
+"y": "2022"
+},
+{
+"n": "Corme (Ponteceso)",
+"lat": 43.2625,
+"lon": -8.9702,
+"y": "2012"
+},
+{
+"n": "Ponteceso",
+"lat": 43.2437,
+"lon": -8.8978,
+"y": "2022"
+}
+]
+}
