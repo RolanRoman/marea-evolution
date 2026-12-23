@@ -1,0 +1,252 @@
+{
+"pecios": [
+{
+"n": "Inogedo",
+"lat": 43.09217,
+"lon": -9.25817,
+"t": "vapor",
+"y": "1970",
+"d": null,
+"s": 1.0,
+"a": 1
+},
+{
+"n": "Castro",
+"lat": 42.88,
+"lon": -9.27278,
+"t": "vapor",
+"y": null,
+"d": null,
+"s": 11.0,
+"a": 1
+},
+{
+"n": "Hawkinge",
+"lat": 42.88333,
+"lon": -9.26667,
+"t": "vapor",
+"y": "1929",
+"d": null,
+"s": 3.0,
+"a": 1
+},
+{
+"n": "Masso 29",
+"lat": 42.91,
+"lon": -9.16,
+"t": "arrastrero",
+"y": "1976",
+"d": null,
+"s": 15.0,
+"a": 1
+},
+{
+"n": "Anja",
+"lat": 43.003,
+"lon": -9.264,
+"t": "granelero",
+"y": "1991",
+"d": null,
+"s": 10.0,
+"a": 0
+},
+{
+"n": "Frihav",
+"lat": 42.9105,
+"lon": -9.15983,
+"t": "carguero",
+"y": "1998",
+"d": null,
+"s": 3.0,
+"a": 0
+},
+{
+"n": "Emilie L-D",
+"lat": 42.9,
+"lon": -9.25,
+"t": "vapor",
+"y": "1927",
+"d": null,
+"s": 24.0,
+"a": 1
+},
+{
+"n": "Good Lion",
+"lat": 42.925,
+"lon": -9.24167,
+"t": "buque a motor",
+"y": "1983",
+"d": null,
+"s": 11.0,
+"a": 1
+},
+{
+"n": "Cason",
+"lat": 42.9655,
+"lon": -9.2715,
+"t": "buque a motor",
+"y": "1987",
+"d": null,
+"s": 2.0,
+"a": 0
+},
+{
+"n": "Banderas",
+"lat": 43.23217,
+"lon": -9.31817,
+"t": "vapor",
+"y": "1940",
+"d": null,
+"s": 150.0,
+"a": 1
+},
+{
+"n": "Albion",
+"lat": 42.90611,
+"lon": -9.17917,
+"t": "vapor",
+"y": null,
+"d": null,
+"s": 11.0,
+"a": 0
+},
+{
+"n": "Virgen De La Luz",
+"lat": 42.93889,
+"lon": -9.19056,
+"t": "buque a motor",
+"y": "1976",
+"d": null,
+"s": 2.0,
+"a": 1
+},
+{
+"n": "Filtric",
+"lat": 42.86,
+"lon": -9.14722,
+"t": "vapor",
+"y": "1970",
+"d": null,
+"s": 9.0,
+"a": 1
+},
+{
+"n": "Barredos",
+"lat": 42.96667,
+"lon": -9.26667,
+"t": "buque a motor",
+"y": "1979",
+"d": null,
+"s": 0.0,
+"a": 1
+},
+{
+"n": null,
+"lat": 42.89333,
+"lon": -9.16167,
+"t": "vapor",
+"y": null,
+"d": null,
+"s": 13.0,
+"a": 1
+},
+{
+"n": null,
+"lat": 43.165,
+"lon": -9.20317,
+"t": null,
+"y": null,
+"d": null,
+"s": 23.0,
+"a": 1
+},
+{
+"n": "Isabelita Iglesias",
+"lat": 43.19967,
+"lon": -9.19926,
+"t": null,
+"y": null,
+"d": null,
+"s": 40.0,
+"a": 0
+},
+{
+"n": "Hms Serpent (Possibly)",
+"lat": 43.19205,
+"lon": -9.1745,
+"t": null,
+"y": "1890",
+"d": null,
+"s": 20.0,
+"a": 0
+},
+{
+"n": "Maria L (Possibly)",
+"lat": 43.19974,
+"lon": -9.13281,
+"t": "vapor",
+"y": "1950",
+"d": null,
+"s": 2.0,
+"a": 0
+},
+{
+"n": "Magdalena Reigh",
+"lat": 43.07114,
+"lon": -9.32153,
+"t": "buque a motor",
+"y": null,
+"d": null,
+"s": 80.0,
+"a": 0
+},
+{
+"n": "Alecos",
+"lat": 43.20176,
+"lon": -9.15708,
+"t": "vapor",
+"y": "1935",
+"d": null,
+"s": 20.0,
+"a": 0
+}
+],
+"vertidos": [
+{
+"n": "Camariñas",
+"lat": 43.1253,
+"lon": -9.1843,
+"y": "2022"
+},
+{
+"n": "Ponte do Porto (Camariñas)",
+"lat": 43.1363,
+"lon": -9.1305,
+"y": "2012"
+},
+{
+"n": "Carnota",
+"lat": 42.8476,
+"lon": -9.1327,
+"y": "2022"
+},
+{
+"n": "Cee-Corcubión",
+"lat": 42.9462,
+"lon": -9.1848,
+"y": "2022"
+},
+{
+"n": "Fisterra",
+"lat": 42.9171,
+"lon": -9.2617,
+"y": "2022"
+},
+{
+"n": "Muxía",
+"lat": 43.1082,
+"lon": -9.2157,
+"y": "2022"
+}
+]
+}
