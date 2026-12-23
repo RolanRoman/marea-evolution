@@ -3,7 +3,8 @@
 
 Lo ejecuta GitHub cada día (.github/workflows/actualizar.yml). Solo usa la biblioteca estándar.
 La clave de MeteoSIX se lee de la variable METEOSIX_KEY y nunca se escribe en ningún archivo ni mensaje.
-Si una descarga falla o llega incompleta, se conservan los datos anteriores y el programa termina con error.
+Si una descarga falla o llega incompleta, se conservan los datos anteriores y se vuelve a intentar al final, sin prisas.
+Si aun así no llega, el programa termina con error.
 
 Uso: python tools/actualizar.py [carpeta data]
 """
@@ -38,7 +39,7 @@ ZONAS = {  # carpeta: (puertos de marea, puntos de previsión). Han de coincidir
 NAMES = {"significative_wave_height": "hs", "mean_wave_direction": "hd", "relative_peak_period": "tp", "sea_water_temperature": "sst"}
 
 
-def get_json(url, timeout, tries=3):
+def get_json(url, timeout, tries=2):
     for i in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
@@ -112,15 +113,25 @@ def update(folder, name, fn):
     return True
 
 
-def zone(item):
-    folder, (ports, points) = item
-    r = update(folder, "tides.json", lambda: tides(ports))
-    return (update(folder, "meteosix.json", lambda: meteosix(points)) and r) if KEY else r
+def tasks():
+    for folder, (ports, points) in ZONAS.items():
+        yield folder, "tides.json", lambda ports=ports: tides(ports)
+        if KEY:
+            yield folder, "meteosix.json", lambda points=points: meteosix(points)
 
 
-with ThreadPoolExecutor(3) as ex:  # tres zonas a la vez, para no cargar el servidor
-    ok = all(list(ex.map(zone, ZONAS.items())))
+START = time.monotonic()
+todo = list(tasks())
+with ThreadPoolExecutor(3) as ex:  # tres descargas a la vez, para no cargar el servidor
+    todo = [a for a, ok in zip(todo, list(ex.map(lambda a: update(*a), todo))) if not ok]
+for pausa in (30, 60, 60):  # lo que ha fallado se repite de uno en uno; GitHub corta a los 15 minutos
+    if not todo or time.monotonic() - START > 480:
+        break
+    print(f"Reintento de {len(todo)} descargas dentro de {pausa} s", flush=True)
+    time.sleep(pausa)
+    todo = [a for a in todo if time.monotonic() - START > 600 or not update(*a)]
+if todo:
+    print("Sin actualizar: " + ", ".join(f"{f.name}/{n}" for f, n, _ in todo))
 if not KEY:
     print("meteosix.json: falta el secreto METEOSIX_KEY, se conservan los datos anteriores")
-    ok = False
-sys.exit(0 if ok else 1)
+sys.exit(1 if todo or not KEY else 0)
