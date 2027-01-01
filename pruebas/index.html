@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Pruebas del motor</title>
+<style>body{font:14px system-ui;margin:20px;background:#0B1F2D;color:#EAF3F7}.ok{color:#7BE3A6}.mal{color:#ff8a7a;font-weight:700}</style>
+<h1 id="r">Probando…</h1><div id="l"></div>
+<script src="/motor.js"></script>
+<script>
+const M = Motor, L = []; let mal = 0;
+const T = (n, ok, d = '') => { if (!ok) mal++; L.push(`<div class="${ok ? 'ok' : 'mal'}">${ok ? '✓' : '✗ FALLA'} ${n} <small>${d}</small></div>`); };
+const cerca = (a, b, e) => Math.abs(a - b) <= e;
+/* vaivén: comparado con la fórmula resuelta por otro camino (bisección) */
+const kBis = (T, h) => { const w = (2 * Math.PI / T) ** 2; let a = 1e-6, b = 10; for (let i = 0; i < 200; i++) { const m = (a + b) / 2; 9.81 * m * Math.tanh(m * h) > w ? b = m : a = m; } return a; };
+let peor = 0; for (const t of [3, 6, 9, 12, 18]) for (const h of [1, 3, 10, 25, 60]) peor = Math.max(peor, Math.abs(M.numOnda(t, h) / kBis(t, h) - 1)); T('número de onda igual que por bisección', peor < 1e-6, peor);
+T('ola de 2 m y 12 s a 10 m ≈ 0,9 m/s', cerca(M.vaiven(2, 12, 10), 0.9, 0.05), M.vaiven(2, 12, 10));
+T('la misma ola con 6 s ≈ 0,6 m/s', cerca(M.vaiven(2, 6, 10), 0.6, 0.06), M.vaiven(2, 6, 10));
+T('a 25 m baja a ≈ 0,48 m/s', cerca(M.vaiven(2, 12, 25), 0.48, 0.03), M.vaiven(2, 12, 25));
+T('sin datos no inventa', M.vaiven(null, 12, 10) === null && M.vaiven(2, 12, 0) === null && M.vaiven(2, 0, 5) === null);
+T('en poca agua la ola rompe y se limita', M.rompe(2, 2) && !M.rompe(1, 5) && M.vaiven(5, 10, 2) === M.vaiven(1.2, 10, 2));
+/* cielo */
+const med = new Date('2026-06-21T12:30:00Z'), zz = M.solAlto(med, 42.2, -8.8); T('sol a mediodía solar de junio ≈ 71°', cerca(Math.asin(zz) / Math.PI * 180, 71.2, 0.8), Math.asin(zz) / Math.PI * 180);
+const t0 = new Date('2026-06-21T13:00:00Z'), lim = 1098 * zz * Math.exp(-0.057 / zz), C = (r, o = {}) => M.cielo({ rads: r.map(x => x == null ? null : x * lim), t: t0, lat: 42.2, lon: -8.8, ...o });
+T('4 de 4 modelos: despejado, confianza alta', C([.95, .9, .9, .85]).k === 'despejado' && C([.95, .9, .9, .85]).conf === 'alta');
+T('uno en contra: media; dos: baja', C([.95, .9, .9, .5]).conf === 'media' && C([.95, .9, .3, .5]).conf === 'baja');
+T('a más de 3 días baja la confianza', C([.95, .9, .9, .85], { antel: 90 }).conf === 'media');
+T('cubierto y velado', C([.2, .1, .2, .3]).k === 'cubierto' && C([.6, .5, .6, .7]).k === 'variable');
+T('un solo modelo nunca da confianza alta', C([.95, null, null, null]).conf === 'media');
+const no = M.cielo({ rads: [0, 0], t: '2026-06-21T01:00:00Z', lat: 42.2, lon: -8.8, nb: 10, nm: 5 }); T('de noche usa las nubes', no.noche && no.k === 'despejado' && no.conf === null);
+T('sin nada devuelve vacío', M.cielo({ rads: [], t: '2026-06-21T01:00:00Z', lat: 42, lon: -8 }) === null);
+/* límites */
+const lm = { viento: 12, racha: 18, ola: 1, corriente: 1, tierra: 8 };
+T('en calma: dentro', M.evaluar(lm, { viento: 4, racha: 6, ola: .3 }).e === 'ok');
+T('cerca: justo', M.evaluar(lm, { viento: 11, racha: 12, ola: .3 }).e === 'justo');
+T('un solo factor pasado basta', M.evaluar(lm, { viento: 4, racha: 6, ola: 1.4 }).e === 'fuera');
+T('sin ola no se da por bueno', M.evaluar(lm, { viento: 4, racha: 6, ola: null }).e === 'sin' && M.nota(lm, { viento: 4, ola: null }) === 0);
+T('sin ola pero con viento pasado: fuera', M.evaluar(lm, { viento: 20, ola: null }).e === 'fuera');
+T('viento de tierra', M.evaluar(lm, { viento: 10, racha: 11, ola: .2, aleja: 1 }).e === 'fuera' && M.aleja(.2, 20) > .9 && M.aleja(20, .2) === 0);
+T('vela con poco viento: flojo', M.evaluar({ viento: 20, ola: 2, vientoMin: 8 }, { viento: 4, ola: .5 }).e === 'poco');
+let mono = true; for (let v = 0, a = 101; v < 30; v++) { const n = M.nota(lm, { viento: v, ola: .3 }); if (n > a) mono = false; a = n; } T('la nota nunca sube con más viento', mono);
+/* ventanas */
+const hh = h => new Date(2026, 5, 1, h), W = M.ventanas([..."ffoojofooo"].map((c, i) => ({ t: hh(8 + i), e: { f: 'fuera', o: 'ok', j: 'justo' }[c] })));
+T('ventanas: dos tramos, 10-14 y 15-18', W.length === 2 && W[0].ini.getHours() === 10 && W[0].fin.getHours() === 14 && W[0].justo && W[1].ini.getHours() === 15 && W[1].fin.getHours() === 18 && !W[1].justo, JSON.stringify(W));
+T('no une días distintos', M.ventanas([{ t: hh(18), e: 'ok' }, { t: new Date(2026, 5, 2, 8), e: 'ok' }]).length === 0);
+/* temporal */
+const U = [['Temporal', 28, 4], ['Temporal fuerte', 34, 6]], S1 = Array.from({ length: 48 }, (_, i) => ({ t: new Date(2026, 0, 1, i), viento: i > 10 && i < 20 ? 30 : 10, ola: i === 30 ? 7 : 2 })), A = M.temporal(S1, U);
+T('temporal: dos episodios y su nivel', A.length === 2 && A[0].n === 1 && A[1].n === 2 && A[0].ini.getHours() === 11, A.length);
+T('sin temporal, nada', M.temporal([{ t: new Date(), viento: 10, ola: 1 }], U).length === 0);
+/* corriente y deriva */
+T('viento norte contra corriente que va al norte', M.contraCorriente(15, 0, 1, 0) && !M.contraCorriente(15, 0, 1, 180) && !M.contraCorriente(5, 0, 1, 0));
+const dv = M.deriva(0, 0, 1, 90, 60); T('1 kn al este durante 1 h = 1.852 m al este', cerca(dv.m, 1852, 1) && cerca(dv.d, 90, .1)); const d2 = M.deriva(10, 0, 0, 0, 60); T('viento del norte empuja al sur', cerca(d2.d, 180, .1) && cerca(d2.m, 0.3 * 1852, 1));
+/* riesgo */
+T('agua removida: arena más que roca', M.removida({ u48: .6, fondo: 2, lluvia72: 0 }).n > M.removida({ u48: .6, fondo: 5, lluvia72: 0 }).n && M.removida({ u48: null }) === null);
+/* histórico */
+const R = M.azar(5), N = (n, f) => Array.from({ length: n }, (_, i) => { const x = {}; for (const k of ['viento', 'ola', 'periodo', 'agua', 'marea', 'amp', 'presion', 'luna', 'lluvia72']) x[k] = R() * 10; return { x, y: f(x), dia: 'd' + i }; });
+const s1 = N(60, x => Math.max(0, 10 - x.ola + R() * 2)), f1 = M.factores(s1); T('encuentra el factor que manda (menos ola, más pesca)', f1[0].k === 'ola' && f1[0].p <= .01 && f1[0].rho < 0 && f1[0].bajo[2] > f1[0].alto[2], `${f1[0].k} p=${f1[0].p}`);
+T('y no señala los demás', f1.filter(f => f.p <= .05).length === 1, f1.map(f => f.k + ' ' + f.p).join(', '));
+const p1 = M.parecidas(s1); T('la previsión por parecido acierta cuando hay patrón', p1.util && p1.mae < p1.base, `error ${p1.mae.toFixed(2)} frente a ${p1.base.toFixed(2)}`);
+T('predice más con poca ola', p1.para({ ...s1[0].x, ola: 0.5 }).y > p1.para({ ...s1[0].x, ola: 9.5 }).y);
+let fa = 0, ut = 0; const V = 40; for (let i = 0; i < V; i++) { const s = N(30, () => R() * 10); if (M.factores(s, 199).some(f => f.p <= .05)) fa++; if (M.parecidas(s).util) ut++; }
+T('con datos al azar casi nunca ve patrones (esperado ~5 %)', fa <= 6 && ut <= 5, `factores ${fa}/${V}, previsión ${ut}/${V}`);
+T('con menos de 20 salidas no opina', M.factores(N(19, () => R())).length === 0 && M.parecidas(N(19, () => R())) === null);
+T('todo igual: no opina', M.factores(N(30, () => 1)).length === 0);
+const ra = M.rasgos({ t: +new Date(2026, 5, 1, 10), h: 2, prof: 10, cond: { ola: 1, mareaEs: 'subiendo', lunaPct: 40 }, dia: { h: { ws: Array.from({ length: 24 }, (_, i) => i), hs: Array(24).fill(2), tp: Array(24).fill(12) }, ola48: 2.5 } }); T('rasgos usa las horas de la salida', ra.viento === 10.5 && ra.ola === 2 && cerca(ra.vaiven, .9, .05) && ra.sube === 1 && ra.agua === null, JSON.stringify(ra));
+const mr = M.mareaDe(Array.from({ length: 24 }, (_, i) => Math.cos(i / 12.42 * 2 * Math.PI)), 3, 1); T('marea del día: bajando a las 3 h, 2 m de diferencia', mr.sube === 0 && cerca(mr.amp, 2, .05) && M.mareaDe([1, 2], 0, 1) === null, JSON.stringify(mr));
+document.getElementById('l').innerHTML = L.join(''); document.getElementById('r').textContent = mal ? `${mal} de ${L.length} fallan` : `${L.length} pruebas correctas`; document.title = mal ? 'FALLA' : 'BIEN';
+</script></html>

@@ -1,0 +1,5 @@
+datos-locales/
+clave*.txt
+*.sqlite*
+__pycache__/
+capturas/

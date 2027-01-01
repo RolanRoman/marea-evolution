@@ -1,0 +1,346 @@
+{
+ "version": 1,
+ "revisado": "2027-01-01",
+ "niveles": [
+  "Iniciación",
+  "Medio",
+  "Experto"
+ ],
+ "actividades": {
+  "sub": {
+   "n": "Pesca submarina",
+   "on": true,
+   "pesca": true,
+   "frase": "Vaivén en el fondo, marea y zonas cerradas",
+   "prof": [
+    2,
+    25
+   ],
+   "uso": null,
+   "lim": [
+    {
+     "viento": 10,
+     "racha": 16,
+     "ola": 0.8,
+     "corriente": 0.6,
+     "vaiven": 0.25
+    },
+    {
+     "viento": 14,
+     "racha": 21,
+     "ola": 1.3,
+     "corriente": 1,
+     "vaiven": 0.45
+    },
+    {
+     "viento": 18,
+     "racha": 26,
+     "ola": 1.8,
+     "corriente": 1.5,
+     "vaiven": 0.7
+    }
+   ]
+  },
+  "cana": {
+   "n": "Pesca deportiva",
+   "on": true,
+   "pesca": true,
+   "frase": "Marea, viento, ola y veriles",
+   "prof": [
+    2,
+    60
+   ],
+   "uso": null,
+   "lim": [
+    {
+     "viento": 12,
+     "racha": 18,
+     "ola": 1,
+     "corriente": 1
+    },
+    {
+     "viento": 17,
+     "racha": 25,
+     "ola": 1.5,
+     "corriente": 1.5
+    },
+    {
+     "viento": 22,
+     "racha": 30,
+     "ola": 2,
+     "corriente": 2
+    }
+   ]
+  },
+  "snorkel": {
+   "n": "Snorkel",
+   "on": true,
+   "pesca": false,
+   "frase": "Calas tranquilas, temperatura y calidad del agua",
+   "prof": [
+    1,
+    8
+   ],
+   "uso": 3,
+   "lim": [
+    {
+     "viento": 8,
+     "racha": 13,
+     "ola": 0.3,
+     "corriente": 0.4,
+     "vaiven": 0.3,
+     "tierra": 5
+    },
+    {
+     "viento": 12,
+     "racha": 18,
+     "ola": 0.5,
+     "corriente": 0.7,
+     "vaiven": 0.5,
+     "tierra": 8
+    },
+    {
+     "viento": 15,
+     "racha": 22,
+     "ola": 0.8,
+     "corriente": 1,
+     "vaiven": 0.75,
+     "tierra": 11
+    }
+   ]
+  },
+  "buceo": {
+   "n": "Buceo con botella",
+   "on": true,
+   "pesca": false,
+   "frase": "Vaivén abajo, corriente y pecios",
+   "prof": [
+    6,
+    40
+   ],
+   "uso": null,
+   "lim": [
+    {
+     "viento": 10,
+     "racha": 16,
+     "ola": 0.8,
+     "corriente": 0.5,
+     "vaiven": 0.2
+    },
+    {
+     "viento": 15,
+     "racha": 22,
+     "ola": 1.3,
+     "corriente": 0.9,
+     "vaiven": 0.35
+    },
+    {
+     "viento": 19,
+     "racha": 27,
+     "ola": 1.8,
+     "corriente": 1.3,
+     "vaiven": 0.55
+    }
+   ]
+  },
+  "kayak": {
+   "n": "Kayak y paddle surf",
+   "on": true,
+   "pesca": false,
+   "frase": "Viento, rachas y si te aleja de la costa",
+   "prof": [
+    0.5,
+    200
+   ],
+   "uso": null,
+   "lim": [
+    {
+     "viento": 7,
+     "racha": 11,
+     "ola": 0.3,
+     "corriente": 0.6,
+     "tierra": 4
+    },
+    {
+     "viento": 11,
+     "racha": 16,
+     "ola": 0.7,
+     "corriente": 1,
+     "tierra": 7
+    },
+    {
+     "viento": 15,
+     "racha": 21,
+     "ola": 1.2,
+     "corriente": 1.6,
+     "tierra": 10
+    }
+   ]
+  },
+  "surf": {
+   "n": "Surf y bodyboard",
+   "on": true,
+   "pesca": false,
+   "frase": "Altura, periodo y dirección de la ola",
+   "prof": [
+    0.5,
+    6
+   ],
+   "uso": null,
+   "lim": [
+    {
+     "viento": 10,
+     "racha": 16,
+     "ola": 1,
+     "olaMin": 0.3,
+     "periodoMin": 6
+    },
+    {
+     "viento": 15,
+     "racha": 22,
+     "ola": 1.8,
+     "olaMin": 0.6,
+     "periodoMin": 8
+    },
+    {
+     "viento": 20,
+     "racha": 28,
+     "ola": 3,
+     "olaMin": 1,
+     "periodoMin": 9
+    }
+   ]
+  },
+  "vela": {
+   "n": "Vela y windsurf",
+   "on": true,
+   "pesca": false,
+   "frase": "Viento, rachas y mar",
+   "prof": [
+    3,
+    200
+   ],
+   "uso": null,
+   "lim": [
+    {
+     "viento": 13,
+     "racha": 18,
+     "ola": 0.8,
+     "corriente": 1,
+     "vientoMin": 5,
+     "tierra": 9
+    },
+    {
+     "viento": 20,
+     "racha": 26,
+     "ola": 1.5,
+     "corriente": 1.6,
+     "vientoMin": 7,
+     "tierra": 15
+    },
+    {
+     "viento": 27,
+     "racha": 34,
+     "ola": 2.5,
+     "corriente": 2.2,
+     "vientoMin": 9,
+     "tierra": 22
+    }
+   ]
+  }
+ },
+ "temporal": [
+  [
+   "Mar y viento fuertes",
+   22,
+   3
+  ],
+  [
+   "Temporal",
+   34,
+   5
+  ],
+  [
+   "Temporal muy fuerte",
+   48,
+   8
+  ]
+ ],
+ "festivos": [
+  "01-01",
+  "01-06",
+  "05-01",
+  "05-17",
+  "07-25",
+  "08-15",
+  "10-12",
+  "11-01",
+  "12-06",
+  "12-08",
+  "12-25"
+ ],
+ "pescarec": {
+  "especies": [
+   "Lubina",
+   "Abadejo",
+   "Bacalao",
+   "Lenguado",
+   "Lampuga"
+  ],
+  "horas": 24,
+  "fuente": "https://www.boe.es/buscar/act.php?id=BOE-A-2026-6401"
+ },
+ "normas": [
+  {
+   "id": "pescarec",
+   "act": [
+    "sub",
+    "cana"
+   ],
+   "t": "Declarar capturas en PescaREC",
+   "x": "Lubina, abadejo, bacalao, lenguado y lampuga se declaran en la app oficial PescaREC dentro de las 24 horas siguientes a terminar, también si se devuelven al mar. Esta app no lo hace por ti.",
+   "u": "https://www.boe.es/buscar/act.php?id=BOE-A-2026-6401",
+   "rev": "2026-12-27"
+  },
+  {
+   "id": "tallas",
+   "act": [
+    "sub",
+    "cana"
+   ],
+   "t": "Tallas mínimas y vedas",
+   "x": "Cambian durante el año y la Xunta está actualizando la norma de pesca de recreo. Mira la lista oficial antes de salir.",
+   "u": "https://www.pescadegalicia.gal/gl/tallas-minimas",
+   "rev": "2026-12-27"
+  },
+  {
+   "id": "parque",
+   "act": [
+    "snorkel",
+    "buceo",
+    "kayak",
+    "vela"
+   ],
+   "t": "Parque Nacional de las Illas Atlánticas",
+   "x": "En Cíes, Ons, Sálvora y Cortegada, navegar, fondear o bucear puede necesitar autorización. Consúltalo con el parque antes de ir.",
+   "u": "https://www.parquenacionalillasatlanticas.com",
+   "rev": null
+  },
+  {
+   "id": "playas",
+   "act": [
+    "surf",
+    "kayak",
+    "snorkel",
+    "vela"
+   ],
+   "t": "Zonas de baño",
+   "x": "En verano, las playas balizadas separan bañistas y embarcaciones, y cada ayuntamiento puede tener sus normas. Respeta la señalización y las banderas.",
+   "u": null,
+   "rev": null
+  }
+ ],
+ "satelite": {
+  "dias_max": 10
+ }
+}
