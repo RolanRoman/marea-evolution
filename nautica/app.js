@@ -11,7 +11,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const toast = (t, ms = 2000) => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', ms); };
 // Publicada en /nautica/, junto a la app de pesca: sin servidor propio, y con las mareas y la previsión que la principal renueva cada día.
 // Todo lo que se guarda en el móvil lleva otro nombre («nautica.…», «nfoto-…»), porque las dos comparten dirección web y no deben mezclarse.
-const DEMO = location.pathname.includes('/nautica/'), vivo = n => DEMO && /(tides|meteosix)\.json$/.test(n) ? '../' + n : n;
+// Con acceso restringido (pages.dev) esos dos datos llegan de la web principal.
+const PDEV = location.hostname.endsWith('.pages.dev'), DEMO = PDEV || location.pathname.includes('/nautica/'), vivo = n => DEMO && /(tides|meteosix)\.json$/.test(n) ? (PDEV ? 'https://rolanroman.github.io/marea-evolution/' : '../') + n : n;
+const VIEJA = !PDEV && location.pathname.includes('/nautica/'); // misma dirección que la app anterior (Marea Evolution, retirada el 1-1-2027): sus marcas siguen en el móvil
 if (DEMO) document.documentElement.classList.add('sinsrv');
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
@@ -79,9 +81,13 @@ let meta, E, W, H;
    En el dispositivo se guarda la clave derivada, no exportable; nunca la contraseña. */
 const PV = {
   url: 'privado.bin?v=b59d0e5697', on: false, fallo: '',
-  db: () => new Promise((ok, no) => { const q = indexedDB.open('marea-privada-nautica', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }),
-  async kv(modo, f) { const d = await PV.db(); try { return await new Promise((ok, no) => { const t = d.transaction('k', modo), q = f(t.objectStore('k')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } },
-  leer: () => PV.kv('readonly', s => s.get('clave')),
+  db: (n = 'marea-privada-nautica') => new Promise((ok, no) => { const q = indexedDB.open(n, 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }),
+  async kv(modo, f, n) { const d = await PV.db(n); try { return await new Promise((ok, no) => { const t = d.transaction('k', modo), q = f(t.objectStore('k')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } },
+  async leer() {
+    const k = await PV.kv('readonly', s => s.get('clave')); if (k || !VIEJA || store.get('nautica.pv', 0)) return k;
+    store.set('nautica.pv', 1); // una sola vez: la contraseña que ya se había puesto en la app anterior
+    try { const v = await PV.kv('readonly', s => s.get('clave'), 'marea-privada'); if (v) await PV.guardar(v); return v; } catch (e) { return k; }
+  },
   guardar: k => PV.kv('readwrite', s => s.put(k, 'clave')),
   borrar: () => PV.kv('readwrite', s => s.delete('clave')),
   async archivo() { // primero la copia guardada: así abre sin cobertura
@@ -1368,7 +1374,7 @@ $('offList').onclick = async ev => {
   const b = ev.target.closest('button'), d = b && b.dataset; if (!d) return;
   if (d.para && baja) { baja.para = true; b.disabled = true; b.textContent = 'Parando…'; }
   else if (d.baja && !baja) { if (conDatos(FOTO[d.baja][offHD() ? 1 : 0])) bajaZona(d.baja, offHD()); }
-  else if (d.borra && !baja && confirm(`¿Borrar las fotos guardadas de ${AREAS[d.borra].n}? Tus marcas no se tocan.`)) { await caches.delete('nfoto-' + d.borra); delete OFF[d.borra]; offSave(); pintaOff(); }
+  else if (d.borra && !baja && confirm(`¿Borrar las fotos guardadas de ${AREAS[d.borra].n}? Tus marcas no se tocan.`)) { await caches.delete('nfoto-' + d.borra); if (VIEJA) await caches.delete('foto-' + d.borra); delete OFF[d.borra]; offSave(); pintaOff(); }
 };
 $('offTodo').onclick = async () => { const hd = offHD(); if (baja || !conDatos(Object.values(FOTO).reduce((a, v) => a + v[hd ? 1 : 0], 0))) return; for (const k of Object.keys(AREAS)) if (!(OFF[k]?.ok && (!hd || OFF[k].hd)) && !await bajaZona(k, hd)) break; };
 if (!('caches' in window)) { $('offBox').classList.add('hidden'); $('offTxt').textContent = 'Para descargar las zonas y usar el GPS en el móvil, abre la app desde su dirección https.'; }
@@ -1690,7 +1696,17 @@ async function comparte(m) {
   try { await manda('api/informe', { zona: z, act: m.mod, dia: tkey(t).slice(0, 10), franja: h < 12 ? 'mañana' : h < 16 ? 'mediodía' : 'tarde', vis: m.vis || null, medusas: !!m.med, basura: !!m.bas }); } catch (e) { toast('Guardada, pero no se pudo compartir ahora', 4000); }
 }
 
+/* trae las marcas y recorridos de la app anterior. Solo copia: los originales no se tocan */
+function traeVieja() {
+  if (!VIEJA) return; const hechas = store.get('nautica.traida', null), H = new Set(hechas || []); // las ya traídas no vuelven aunque se borren aquí
+  const L = store.get('fondo.marcas', []), T = store.get('fondo.tracks', []), cl = m => m.id || `${m.t}|${m.lat}|${m.lon}`, ya = new Set([...marks.map(cl), ...H]), antes = marks;
+  const nu = (Array.isArray(L) ? L : []).map(limpia).filter(m => m && !ya.has(cl(m))), tr = hechas || tracks.length || !Array.isArray(T) ? [] : T;
+  if (nu.length) { marks = marks.concat(nu); if (!guardaMarcas()) { marks = antes; return; } }
+  if (tr.length) { tracks = tr; store.set('nautica.tracks', tracks); }
+  store.set('nautica.traida', [...new Set([...H, ...nu.map(cl)])]); if (nu.length || tr.length) { drawMarks(); toast(`Traídas de Marea Evolution: ${nu.length} marcas y ${tr.length} recorridos`, 6000); }
+}
 async function arrancaNautica() {
+  traeVieja();
   pintaUso(); cuenta('abre'); leeAvisos(); setInterval(() => { if (!document.hidden) leeAvisos(); }, 5 * 6e4); const j = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
   const [l, a, n, ab] = await Promise.all([j('lugares.json'), j('agua.json'), DEMO ? null : j('api/informes'), j('abrigo.json')]); ponAbrigo(ab); PLAN = null; showVaiv(); drawIdeal(); AGUA = a; INF = Array.isArray(n) ? n : [];
   if (l) { LUGA = l; const c = AREA.caja; LUG = l.L.filter(q => q.lo >= c[0] && q.lo <= c[1] && q.la >= c[2] && q.la <= c[3]); showLug(); } if (isOpen('pHoy')) hoy();
