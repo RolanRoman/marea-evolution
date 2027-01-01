@@ -10,6 +10,7 @@ const guarda = (e, r) => { if (r.ok) { const c = r.clone(); e.waitUntil(caches.o
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
+  if (/\/nautica\//.test(u.pathname)) return; // la versión náutica de pruebas lleva su propia copia
   if (u.pathname.endsWith('/privado.bin')) return; // cifrado: lo guarda la propia app
   if (e.request.cache === 'no-store') return; // descarga por zonas: la guarda la propia app, para no tenerla dos veces
   const copia = () => caches.match(e.request, { ignoreVary: true }), red = () => fetch(e.request).then(r => guarda(e, r));
