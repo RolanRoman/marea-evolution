@@ -334,13 +334,13 @@ const map = new maplibregl.Map({
       { id: 'ign', type: 'raster', source: 'ign', layout: { visibility: 'none' } },
       { id: 'ov', type: 'raster', source: 'ov', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'hs', type: 'hillshade', source: 'hs', paint: { 'hillshade-exaggeration': 0.7, 'hillshade-shadow-color': '#081620', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#203040' } },
-      { id: 'fondo', type: 'raster', source: 'fondo', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.6 } },
-      { id: 'habitat', type: 'raster', source: 'habitat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.6 } },
+      { id: 'fondo', type: 'raster', source: 'fondo', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 0.6 } },
+      { id: 'habitat', type: 'raster', source: 'habitat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 0.6 } },
       { id: 'pesca', type: 'raster', source: 'pesca', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.75 } },
       { id: 'prob', type: 'raster', source: 'prob', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.75 } },
       { id: 'praderas', type: 'fill', source: 'praderas', layout: { visibility: 'none' }, paint: { 'fill-color': '#39D353', 'fill-opacity': 0.75, 'fill-outline-color': '#0B3D14' } },
-      { id: 'vaiv', type: 'raster', source: 'vaiv', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.72 } },
-      { id: 'ideal', type: 'raster', source: 'ideal', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest', 'raster-opacity': 0.85 } },
+      { id: 'vaiv', type: 'raster', source: 'vaiv', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 0.72 } },
+      { id: 'ideal', type: 'raster', source: 'ideal', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear', 'raster-opacity': 0.85 } },
       { id: 'drop', type: 'raster', source: 'drop', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } },
       { id: 'cont', type: 'line', source: 'cont', paint: { 'line-color': ['case', ['get', 'major'], 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0.42)'], 'line-width': ['case', ['get', 'major'], 1.3, 0.7] } },
       { id: 'banl-r', type: 'line', source: 'banl', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#E8335F', 'line-width': 3.2 } },
@@ -432,18 +432,28 @@ function drawDrop() {
 
 /* ============================== tipo de fondo, pecios y vertidos ============================== */
 const listo = {};
-function showFondo(id = 'fondo', dat = FOND, cls = FONDOS, en = fondoEn) {
+function showFondo(id = 'fondo', dat = FOND, cls = FONDOS) {
   const on = S[id] && !!dat;
   map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   if (!on || listo[id]) return;
   listo[id] = true;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), p = im.data, col = cls.map(f => f && [1, 3, 5].map(i => parseInt(f[0].slice(i, i + 2), 16)));
-  for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k++) { const c = E[k] < 0 ? col[en(x, y)] : null; if (c) { const o = k * 4; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = 255; } }
+  // al doble de detalle: cada punto toma la clase que más pesa a su alrededor, y la costa igual. Redondea las esquinas sin inventar clases intermedias
+  const z = W <= 900 ? 2 : 1, cw = W * z, ch = H * z, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d'), im = ctx.createImageData(cw, ch), p = im.data, col = cls.map(f => f && [1, 3, 5].map(i => parseInt(f[0].slice(i, i + 2), 16))), w = dat.w, peso = new Float32Array(10);
+  for (let y = 0; y < ch; y++) {
+    const v = clamp((y + 0.5) / ch * dat.h - 0.5, 0, dat.h - 1), y0 = v | 0, y1 = Math.min(dat.h - 1, y0 + 1), fy = v - y0, V = clamp((y + 0.5) / z - 0.5, 0, H - 1), Y0 = V | 0, Y1 = Math.min(H - 1, Y0 + 1), gy2 = V - Y0;
+    for (let x = 0; x < cw; x++) {
+      const U = clamp((x + 0.5) / z - 0.5, 0, W - 1), X0 = U | 0, X1 = Math.min(W - 1, X0 + 1), gx2 = U - X0;
+      const mar = (E[Y0 * W + X0] < 0 ? (1 - gx2) * (1 - gy2) : 0) + (E[Y0 * W + X1] < 0 ? gx2 * (1 - gy2) : 0) + (E[Y1 * W + X0] < 0 ? (1 - gx2) * gy2 : 0) + (E[Y1 * W + X1] < 0 ? gx2 * gy2 : 0); if (mar < 0.5) continue;
+      const u = clamp((x + 0.5) / cw * w - 0.5, 0, w - 1), x0 = u | 0, x1 = Math.min(w - 1, x0 + 1), fx = u - x0, a = dat.A[y0 * w + x0] % 10, b = dat.A[y0 * w + x1] % 10, c = dat.A[y1 * w + x0] % 10, d = dat.A[y1 * w + x1] % 10; let m = a;
+      if (a !== b || a !== c || a !== d) { peso[a] = peso[b] = peso[c] = peso[d] = 0; peso[a] += (1 - fx) * (1 - fy); peso[b] += fx * (1 - fy); peso[c] += (1 - fx) * fy; peso[d] += fx * fy; for (const q of [b, c, d]) if (peso[q] > peso[m]) m = q; }
+      const e = col[m]; if (!e) continue; const o = (y * cw + x) * 4; p[o] = e[0]; p[o + 1] = e[1]; p[o + 2] = e[2]; p[o + 3] = 255;
+    }
+  }
   ctx.putImageData(im, 0, 0);
   cv.toBlob(bl => map.getSource(id).updateImage({ url: URL.createObjectURL(bl), coordinates: COORDS }));
 }
-const showHab = () => showFondo('habitat', HAB, HABS, habEn);
+const showHab = () => showFondo('habitat', HAB, HABS);
 let pesUrl = null, pesDib = '', pesIdx = null;
 function showPesca() {
   const on = S.pesca && !!PES, k = pesK(); map.setLayoutProperty('pesca', 'visibility', on ? 'visible' : 'none');
@@ -897,9 +907,6 @@ function legalDay(d) {
 const isLight = t => { if (!window.SunCalc) return t.getHours() >= 9 && t.getHours() < 18; const s = SunCalc.getTimes(t, 42.2, -8.8); return t >= s.sunrise && t <= s.sunset; };
 
 /* ============================== zona ideal y planificador ============================== */
-const IDEAL = document.createElement('canvas');
-let idealCoords = COORDS;
-if (FE) { IDEAL.width = FE.w; IDEAL.height = FE.h; idealCoords = [[meta.lonW, meta.latN], [edgeLon(FE.w * FE.stride), meta.latN], [edgeLon(FE.w * FE.stride), edgeLat(FE.h * FE.stride)], [meta.lonW, edgeLat(FE.h * FE.stride)]]; }
 const fetchKm = (k, from) => FE.A[(Math.round((((from % 360) + 360) % 360) / 22.5) % 16) * FE.w * FE.h + k] * FE.cellKm;
 /* mayor veril dentro de cada celda del modelo de abrigo, y celdas en zona prohibida (1 = submarina, 2 = también caña) */
 let BM = null, DF = null;
@@ -916,6 +923,10 @@ function marFuera(i) {
   return ola >= 3.5 || vi >= 34 ? 2 : ola >= 3 || vi >= 22 ? 1 : 0;
 }
 const freno = (i, t) => Math.max(avisoEn(t), marFuera(i) > 1 ? 2 : 0); // manda lo peor: el aviso oficial o nuestra previsión, que llega más lejos y sirve si no se pueden leer los avisos
+function notaMar(w, k) { // pesca: viento, ola y corriente en una casilla, de 0 a 1
+  const chop = (w.ws ?? 0) * Math.min(1, Math.sqrt(fetchKm(k, w.wd ?? 0) / 8)), exp = Math.min(1, fetchKm(k, w.hdOff ?? 290) / 15) ** 0.8;
+  return clamp(1 - (chop - 6) / 14) * clamp(1 - ((w.hsOff ?? 0.5) * exp - 0.3) / 1.3) * (w.cur == null ? 1 : clamp(1 - (w.cur - 0.6) / 1.5));
+}
 function score(x, y, i, t, tide, cache) {
   const gxI = Math.min(W - 1, x * FE.stride), gyI = Math.min(H - 1, y * FE.stride), e = E[gyI * W + gxI];
   if (e >= 0) return -1;
@@ -926,27 +937,74 @@ function score(x, y, i, t, tide, cache) {
   const lat = edgeLat(gyI + 0.5), lon = edgeLon(gxI + 0.5), key = nearI(WPTS, lat, lon) * 10 + nearI(MPTS, lat, lon);
   const w = cache[key] || (cache[key] = wxAt(i, lat, lon)); if (!w) return 0;
   const k = y * FE.w + x;
-  const chop = (w.ws ?? 0) * Math.min(1, Math.sqrt(fetchKm(k, w.wd ?? 0) / 8));
-  const sWind = clamp(1 - (chop - 6) / 14);
-  const exp = Math.min(1, fetchKm(k, w.hdOff ?? 290) / 15) ** 0.8;
-  const sWave = clamp(1 - ((w.hsOff ?? 0.5) * exp - 0.3) / 1.3);
   const sDepth = cana ? 0.6 + 0.4 * clamp(DF[k] / (2 * S.dropMin)) : d >= 2 && d <= 25 ? 1 : 0.5;
-  const sCur = w.cur == null ? 1 : clamp(1 - (w.cur - 0.6) / 1.5);
   if (cache.av == null) cache.av = freno(i, t); // con temporal o aviso oficial naranja o rojo nunca sale como buena
-  return Math.min(cache.av >= 2 ? 30 : 100, 100 * sWind * sWave * sDepth * sCur * (cana ? 1 : tidePhase(t)));
+  return Math.min(cache.av >= 2 ? 30 : 100, 100 * notaMar(w, k) * sDepth * (cana ? 1 : tidePhase(t)));
 }
-function drawIdeal() {
-  map.setLayoutProperty('ideal', 'visibility', S.ideal && FE && WX.ok ? 'visible' : 'none');
-  if (!S.ideal || !FE || !WX.ok) return;
-  const i = tI(), t = tNow(), tide = tideAt(t) ?? 0, cache = {}, ctx = IDEAL.getContext('2d'), im = ctx.createImageData(FE.w, FE.h), p = im.data;
-  for (let y = 0; y < FE.h; y++) for (let x = 0; x < FE.w; x++) {
-    const s = score(x, y, i, t, tide, cache); if (s <= 0) continue;
-    const c = s >= 70 ? [61, 190, 122] : s >= 45 ? [242, 179, 61] : [226, 91, 75], o = (y * FE.w + x) * 4;
-    p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = s >= 45 ? 190 : 90;
+/* Capas finas: el viento, la ola y el abrigo cambian despacio y se calculan en casillas de 160 m; la costa y la profundidad, en la malla del fondo (40 m).
+   Aquí se pasa de unas a otra mezclando las casillas vecinas, así que el detalle que se ve es el del fondo, no el de la previsión. */
+let AGC = null;
+function aguaCas() { // casillas con dato de abrigo. 1 = sí
+  if (!AGC) { const n = FE.w * FE.h; AGC = new Uint8Array(n); for (let c = 0; c < 16; c++) for (let j = 0; j < n; j++) if (FE.A[c * n + j]) AGC[j] = 1; } return AGC;
+}
+function rellena(A) { // casillas de orilla sin dato: la media de sus vecinas (dos vueltas), para que la mezcla no las tome por cero
+  let ok = Uint8Array.from(aguaCas()); const w = FE.w, h = FE.h;
+  for (let v = 0; v < 2; v++) { const sig = ok.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; if (ok[k]) continue; let q = 0, n = 0; for (let b = Math.max(0, y - 1); b <= Math.min(h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(w - 1, x + 1); a++) if (ok[b * w + a]) { q += A[b * w + a]; n++; } if (n) { A[k] = q / n; sig[k] = 1; } else A[k] = 0; } ok = sig; }
+  return A;
+}
+/* pinta donde hay agua mezclando las casillas de 160 m. Primero a 40 m, de una vez; después a 20 m con la costa y la profundidad suavizadas, a trocitos para no parar el móvil.
+   campos: casillas; pinta(valores, profundidad de la carta, p, o) */
+const URLS = {}, TURNO = {}, respiro = () => new Promise(r => setTimeout(r, 0));
+async function pintaFino(id, campos, pinta) {
+  const mio = TURNO[id] = (TURNO[id] || 0) + 1, w = FE.w, n = campos.length, v = new Float32Array(n);
+  for (const paso of [40, 20]) {
+    if (paso === 20) { await new Promise(r => setTimeout(r, 350)); if (TURNO[id] !== mio) return; }
+    const f = Math.min(2, meta.res / paso), cw = Math.round(W * f), ch = Math.round(H * f), suave = f > 1, cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext('2d'), im = ctx.createImageData(cw, ch), p = im.data, X0 = new Int32Array(cw), X1 = new Int32Array(cw), FX = new Float32Array(cw), A0 = new Int32Array(cw), A1 = new Int32Array(cw), GX = new Float32Array(cw); let reloj = performance.now();
+    for (let x = 0; x < cw; x++) {
+      const g = (x + 0.5) / f, u = clamp(g / FE.stride - 0.5, 0, w - 1), q = clamp(suave ? g - 0.5 : Math.floor(g), 0, W - 1);
+      X0[x] = u | 0; X1[x] = Math.min(w - 1, X0[x] + 1); FX[x] = u - X0[x]; A0[x] = q | 0; A1[x] = Math.min(W - 1, A0[x] + 1); GX[x] = q - A0[x];
+    }
+    for (let y = 0; y < ch; y++) {
+      if (suave && performance.now() - reloj > 10) { await respiro(); if (TURNO[id] !== mio) return; reloj = performance.now(); }
+      const g = (y + 0.5) / f, u = clamp(g / FE.stride - 0.5, 0, FE.h - 1), a = (u | 0) * w, b = Math.min(FE.h - 1, (u | 0) + 1) * w, fy = u - (u | 0), q = clamp(suave ? g - 0.5 : Math.floor(g), 0, H - 1), ya = (q | 0) * W, yb = Math.min(H - 1, (q | 0) + 1) * W, gy2 = q - (q | 0);
+      for (let x = 0; x < cw; x++) {
+        let e = E[ya + A0[x]];
+        if (suave) { // profundidad media de los puntos de agua de alrededor; es agua si pesan más de la mitad
+          const e1 = E[ya + A1[x]], e2 = E[yb + A0[x]], e3 = E[yb + A1[x]], gx2 = GX[x]; if (!(e < 0 || e1 < 0 || e2 < 0 || e3 < 0)) continue; let m = 0, z = 0, c = (1 - gx2) * (1 - gy2);
+          if (e < 0) { m += c; z += c * e; } c = gx2 * (1 - gy2); if (e1 < 0) { m += c; z += c * e1; } c = (1 - gx2) * gy2; if (e2 < 0) { m += c; z += c * e2; } c = gx2 * gy2; if (e3 < 0) { m += c; z += c * e3; }
+          if (m < 0.5) continue; e = z / m;
+        } else if (!(e < 0)) continue;
+        const h = FX[x], c0 = (1 - h) * (1 - fy), c1 = h * (1 - fy), c2 = (1 - h) * fy, c3 = h * fy;
+        for (let j = 0; j < n; j++) { const A = campos[j]; v[j] = A[a + X0[x]] * c0 + A[a + X1[x]] * c1 + A[b + X0[x]] * c2 + A[b + X1[x]] * c3; }
+        pinta(v, -e, p, (y * cw + x) * 4);
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    const bl = await new Promise(r => cv.toBlob(r)); cv.width = 0; if (TURNO[id] !== mio) return;
+    const u = URL.createObjectURL(bl), old = URLS[id]; URLS[id] = u; map.getSource(id).updateImage({ url: u, coordinates: COORDS }); if (old) setTimeout(() => URL.revokeObjectURL(old), 4000);
   }
-  ctx.putImageData(im, 0, 0);
-  map.getSource('ideal').updateImage({ url: IDEAL.toDataURL(), coordinates: idealCoords });
 }
+function casillas(i, f) { // f(w, k): valor de cada casilla con dato
+  const A = new Float32Array(FE.w * FE.h), ag = aguaCas(), cache = {};
+  for (let y = 0, k = 0; y < FE.h; y++) { const la = edgeLat(Math.min(H - 1, y * FE.stride) + 0.5); for (let x = 0; x < FE.w; x++, k++) { if (!ag[k]) continue; const lo = edgeLon(Math.min(W - 1, x * FE.stride) + 0.5), q = nearI(WPTS, la, lo) * 10 + nearI(MPTS, la, lo), w = cache[q] === undefined ? (cache[q] = wxAt(i, la, lo)) : cache[q]; if (w) A[k] = f(w, k) || 0; } }
+  return rellena(A);
+}
+function pintaIdeal() {
+  const ver = S.ideal && FE && WX.ok; map.setLayoutProperty('ideal', 'visibility', ver ? 'visible' : 'none'); if (!ver) { TURNO.ideal = (TURNO.ideal || 0) + 1; return; }
+  const i = tI(), t = tNow(), tide = tideAt(t) ?? 0, tope = freno(i, t) >= 2 ? 30 : 100, cana = isCana(), pesca = isPesca(), pr = ACT().prof || [0, 300], L = LIM(), sin = { ...L, vaiven: 0 }, campos = [];
+  if (pesca) { const tp = cana ? 1 : tidePhase(t); campos.push(casillas(i, (w, k) => 100 * tp * notaMar(w, k))); if (BM) campos.push(Float32Array.from(BM, q => q & (cana ? 2 : 1) ? 1 : 0)); if (cana) campos.push(rellena(Float32Array.from(DF))); }
+  else { campos.push(casillas(i, (w, k) => charco(k) ? 0 : Motor.nota(sin, factoresEn(w, k, 20)) * costaAbierta(w, k))); if (L.vaiven > 0) campos.push(casillas(i, olaEn), casillas(i, periodoEn)); }
+  const iDF = BM ? 2 : 1;
+  pintaFino('ideal', campos, (v, z, p, o) => {
+    const d = z + tide; let s = v[0];
+    if (pesca) { if (BM && v[1] > 0.5 || d < (cana ? 2 : 1) || d > (cana ? 60 : 35)) return; s *= cana ? 0.6 + 0.4 * clamp(v[iDF] / (2 * S.dropMin)) : d >= 2 && d <= 25 ? 1 : 0.5; }
+    else { if (d < pr[0] || d > pr[1]) return; if (L.vaiven > 0) { const u = vaivenEn(v[1], v[2], profVale(d)); if (u != null) s *= Motor.parte(u, L.vaiven); } }
+    s = Math.min(s, tope); if (s <= 0) return;
+    const c = s >= 70 ? CID[0] : s >= 45 ? CID[1] : CID[2]; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = s >= 45 ? 190 : 90;
+  });
+}
+const CID = [[61, 190, 122], [242, 179, 61], [226, 91, 75]], drawIdeal = debounce(pintaIdeal, 120);
 function bestAt(i, t) {
   const tide = tideAt(t) ?? 0, cache = {}; let best = 0, bx = -1, by = -1;
   for (let y = 0; y < FE.h; y += 2) for (let x = 0; x < FE.w; x += 2) { const s = score(x, y, i, t, tide, cache); if (s > best) { best = s; bx = x; by = y; } }
@@ -1421,7 +1479,10 @@ $('actos').onclick = e => { const b = e.target.closest('[data-ac]'); if (!b) ret
 $('nivel').onclick = e => { const n = e.target.dataset.n; if (n == null) return; S.nivel = +n; save(); PLAN = null; pintaActos(); drawIdeal(); strip(); };
 
 /* ---- condiciones en un punto concreto: abrigo de la costa, ola que llega y vaivén ---- */
-const celda = (la, lo) => { if (!FE) return -1; const x = Math.floor(gx(lo) / FE.stride), y = Math.floor(gy(la) / FE.stride); return x >= 0 && y >= 0 && x < FE.w && y < FE.h ? y * FE.w + x : -1; };
+const celda = (la, lo) => { if (!FE) return -1; const x = Math.floor(gx(lo) / FE.stride), y = Math.floor(gy(la) / FE.stride); return x >= 0 && y >= 0 && x < FE.w && y < FE.h ? conDato(x, y) : -1; };
+const conDato = (x, y) => { // en la orilla, la casilla puede ser de tierra y daría «sin ola»: vale la vecina con más mar abierto
+  const ag = aguaCas(), k = y * FE.w + x; if (ag[k]) return k; let m = k, q = 0; for (let b = Math.max(0, y - 1); b <= Math.min(FE.h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(FE.w - 1, x + 1); a++) { const c = b * FE.w + a; if (!ag[c]) continue; let n = 0; for (let i = 0; i < 16; i++) n += FE.A[i * FE.w * FE.h + c]; if (n > q) { q = n; m = c; } } return m;
+};
 /* parte de la ola de fuera que llega: la energía repartida por direcciones que tiene agua libre delante, corregida con MeteoGalicia en los puntos cercanos.
    Ver herramientas/calibra_abrigo.py: error medio de 0,11 (en tanto por uno) en puntos que no se usaron para ajustarla */
 let ABC = null; const ABW = Array.from({ length: 36 }, (_, d) => { const w = Array.from({ length: 16 }, (_, i) => Math.max(0, Math.cos((i * 22.5 - d * 10) * RAD)) ** 8), n = w.reduce((a, b) => a + b); return w.map(v => v / n); });
@@ -1462,10 +1523,11 @@ function valora(i, P) {
 /* ríos, marismas y pozas: con menos de 0,7 km de agua libre de media alrededor, la previsión de mar no vale y no se recomiendan */
 let CHAR = null;
 const charco = k => { if (k < 0) return false; if (!CHAR) { const n = FE.w * FE.h; CHAR = new Uint8Array(n); for (let j = 0; j < n; j++) { let q = 0; for (let i = 0; i < 16; i++) q += FE.A[i * n + j]; CHAR[j] = q * FE.cellKm / 16 < 0.7 ? 1 : 0; } } return CHAR[k]; };
+const costaAbierta = (w, k) => LIM().olaMin ? clamp((abrigo(k, w.hdOff ?? w.hd) - 0.4) / 0.25) : 1; // para surf, solo costa abierta al mar
 function notaAct(x, y, i, d, cache) {
   const p = ACT().prof || [0, 300]; if (d < p[0] || d > p[1] || charco(y * FE.w + x)) return 0;
   const la = edgeLat(Math.min(H - 1, y * FE.stride) + 0.5), lo = edgeLon(Math.min(W - 1, x * FE.stride) + 0.5), q = nearI(WPTS, la, lo) * 10 + nearI(MPTS, la, lo), w = cache[q] || (cache[q] = wxAt(i, la, lo)); if (!w) return 0;
-  if (cache.av == null) cache.av = freno(i, WX.time[i]); let n = Motor.nota(LIM(), factoresEn(w, y * FE.w + x, d)); if (LIM().olaMin) n *= clamp((abrigo(y * FE.w + x, w.hdOff ?? w.hd) - 0.4) / 0.25); // para surf, solo costa abierta al mar
+  if (cache.av == null) cache.av = freno(i, WX.time[i]); let n = Motor.nota(LIM(), factoresEn(w, y * FE.w + x, d)); n *= costaAbierta(w, y * FE.w + x);
   return cache.av >= 2 ? Math.min(n, 30) : n;
 }
 
@@ -1480,15 +1542,11 @@ const cieloMas = c => !c ? '' : c.noche ? 'Sin sol a esa hora: por las nubes pre
 const uvTxt = v => v == null ? '–' : `${nf0(v)} · ${v < 2.5 ? 'bajo' : v < 5.5 ? 'moderado' : v < 7.5 ? 'alto' : v < 10.5 ? 'muy alto' : 'extremo'}`;
 
 /* ---- capa de vaivén ---- */
-const VC = document.createElement('canvas'), VRGB = Motor.VAIVEN.map(q => [1, 3, 5].map(j => parseInt(q[2].slice(j, j + 2), 16)));
+const VRGB = Motor.VAIVEN.map(q => [1, 3, 5].map(j => parseInt(q[2].slice(j, j + 2), 16)));
 function showVaiv() {
-  const v = !!(S.vaiv && FE && WX.ok); map.setLayoutProperty('vaiv', 'visibility', v ? 'visible' : 'none'); if (!v) return;
-  VC.width = FE.w; VC.height = FE.h; const i = tI(), tide = tideAt(tNow()) ?? 2, cache = {}, ctx = VC.getContext('2d'), im = ctx.createImageData(FE.w, FE.h), p = im.data;
-  for (let y = 0; y < FE.h; y++) for (let x = 0; x < FE.w; x++) {
-    const X = Math.min(W - 1, x * FE.stride), Y = Math.min(H - 1, y * FE.stride), e = E[Y * W + X]; if (!(e < 0)) continue; const la = edgeLat(Y + 0.5), lo = edgeLon(X + 0.5), q = nearI(WPTS, la, lo) * 10 + nearI(MPTS, la, lo), w = cache[q] || (cache[q] = wxAt(i, la, lo));
-    const u = w && vaivenEn(olaEn(w, y * FE.w + x), periodoEn(w), -e + tide); if (u == null) continue; const c = VRGB[Motor.VAIVEN.findIndex(z => u < z[0])], o = (y * FE.w + x) * 4; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = 255;
-  }
-  ctx.putImageData(im, 0, 0); map.getSource('vaiv').updateImage({ url: VC.toDataURL(), coordinates: idealCoords });
+  const v = !!(S.vaiv && FE && WX.ok); map.setLayoutProperty('vaiv', 'visibility', v ? 'visible' : 'none'); if (!v) { TURNO.vaiv = (TURNO.vaiv || 0) + 1; return; }
+  const i = tI(), tide = tideAt(tNow()) ?? 2;
+  pintaFino('vaiv', [casillas(i, olaEn), casillas(i, periodoEn)], (q, z, p, o) => { const u = vaivenEn(q[0], q[1], z + tide); if (u == null) return; const c = VRGB[Motor.VAIVEN.findIndex(z => u < z[0])]; p[o] = c[0]; p[o + 1] = c[1]; p[o + 2] = c[2]; p[o + 3] = 255; });
 }
 const vaivSoon = debounce(showVaiv, 250);
 

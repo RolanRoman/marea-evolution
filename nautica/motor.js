@@ -98,9 +98,10 @@ const Motor = (() => {
     return { e, F: F.sort((a, b) => b.r - a.r), nota: nota(lim, x) };
   }
   /* la misma idea en un número de 0 a 100, rápida: se llama miles de veces para pintar el mapa */
+  const parte = (v, l) => clamp(1.15 - Math.max(0, v / l - 0.35) * 1.1); // cuánto deja en la nota un factor frente a su límite
   function nota(lim, x) {
     if (!num(x.viento) || !num(x.ola)) return 0; let p = 1;
-    for (const [k] of FACT) if (lim[k] > 0 && num(x[k])) p *= clamp(1.15 - Math.max(0, x[k] / lim[k] - 0.35) * 1.1);
+    for (const [k] of FACT) if (lim[k] > 0 && num(x[k])) p *= parte(x[k], lim[k]);
     if (lim.tierra > 0 && x.aleja > 0.3) p *= clamp(1.3 - x.viento * x.aleja / lim.tierra);
     for (const [k, c] of MINS) if (lim[k] > 0 && num(x[c]) && x[c] < lim[k]) p *= clamp(x[c] / lim[k]) ** 2;
     return Math.round(100 * clamp(p));
@@ -181,5 +182,5 @@ const Motor = (() => {
     return { util: p <= 0.05 && mae < 0.95 * base && rho > 0, rho, p, mae, base, media: mm, n: S.length, ks, para: x => { const a = Z(x), d = A.map(b => Math.sqrt(a.reduce((q, v, i) => q + (v - b[i]) ** 2, 0) / ks.length)), r = pred(d, () => false, Y); return { ...r, raro: r.d > 1.6 * lejos, faltan: ks.filter(k => !num(x[k])).length }; } };
   }
 
-  return { num, clamp, media, difAng, solAlto, claridad, cielo, CIELO, numOnda, vaiven, rompe, VAIVEN, vaivenTxt, removida, contraCorriente, deriva, aleja, evaluar, nota, ESTADO, ventanas, temporal, RASGOS, rasgos, mareaDe, factores, parecidas, MINIMO, azar };
+  return { num, clamp, media, difAng, solAlto, claridad, cielo, CIELO, numOnda, vaiven, rompe, VAIVEN, vaivenTxt, removida, contraCorriente, deriva, aleja, evaluar, nota, parte, ESTADO, ventanas, temporal, RASGOS, rasgos, mareaDe, factores, parecidas, MINIMO, azar };
 })();
