@@ -877,6 +877,11 @@ if (FE) {
     DF[y * FE.w + x] = m;
   }
 }
+/* temporal en mar abierto según la previsión (no es un aviso oficial): 2 = ola de 3,5 m o viento de 34 kn, no se recomienda; 1 = ola de 3 m o viento de 22 kn, se advierte. Se toma el peor punto de la zona: con 3,5 m caen todas las horas con aviso naranja de AEMET del temporal del 31-12-2026 al 2-1-2027 */
+function marFuera(i) {
+  const v = WPTS.map(p => wxAt(i, p[0], p[1])).filter(Boolean), ola = Math.max(0, ...v.map(w => w.hsOff ?? 0), ...(WX.m || []).map(m => m && m.hourly && m.hourly.wave_height ? m.hourly.wave_height[i] ?? 0 : 0)), vi = Math.max(0, ...v.map(w => w.ws ?? 0));
+  return ola >= 3.5 || vi >= 34 ? 2 : ola >= 3 || vi >= 22 ? 1 : 0;
+}
 function score(x, y, i, t, tide, cache) {
   const gxI = Math.min(W - 1, x * FE.stride), gyI = Math.min(H - 1, y * FE.stride), e = E[gyI * W + gxI];
   if (e >= 0) return -1;
@@ -892,7 +897,8 @@ function score(x, y, i, t, tide, cache) {
   const sWave = clamp(1 - ((w.hsOff ?? 0.5) * exp - 0.3) / 1.3);
   const sDepth = cana ? 0.6 + 0.4 * clamp(DF[k] / (2 * S.dropMin)) : d >= 2 && d <= 25 ? 1 : 0.5;
   const sCur = w.cur == null ? 1 : clamp(1 - (w.cur - 0.6) / 1.5);
-  return 100 * sWind * sWave * sDepth * sCur * (cana ? 1 : tidePhase(t));
+  if (cache.mar == null) cache.mar = marFuera(i);
+  return Math.min(cache.mar > 1 ? 30 : 100, 100 * sWind * sWave * sDepth * sCur * (cana ? 1 : tidePhase(t)));
 }
 function drawIdeal() {
   map.setLayoutProperty('ideal', 'visibility', S.ideal && FE && WX.ok ? 'visible' : 'none');
@@ -916,7 +922,7 @@ function buildPlan() {
   $('legalTxt').textContent = S.legal ? 'Fines de semana, festivos, Semana Santa y 1 may–30 sep, con luz' : 'Todos los días (resto de España), con luz';
   if (!WX.ok || !FE) { $('planGrid').innerHTML = '<p class="note">Necesita la previsión (conexión) y el modelo de abrigo.</p>'; $('best').innerHTML = ''; return; }
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const days = Array.from({ length: 7 }, (_, k) => new Date(today.getTime() + k * 864e5)), hours = []; for (let h = 8; h <= 19; h++) hours.push(h);
+  const days = Array.from({ length: 7 }, (_, k) => new Date(today.getTime() + k * 864e5)), hours = []; let quita = false; for (let h = 8; h <= 19; h++) hours.push(h);
   const DOW = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'], all = [];
   let html = '<div class="hd"></div>' + days.map(d => `<div class="hd" style="color:${legalOn() && !legalDay(d)[0] ? '#5f7888' : 'var(--ink)'}">${DOW[d.getDay()]}<br>${d.getDate()}</div>`).join('');
   for (const h of hours) {
@@ -926,14 +932,14 @@ function buildPlan() {
       const i = WX.time.findIndex(x => x.getTime() === t.getTime()), light = isLight(new Date(t.getTime() + 30 * 6e4));
       const past = t.getTime() + 36e5 <= Date.now(); // no recomendar horas que ya han pasado
       if (i < 0 || past || !light || (legalOn() && !legalDay(t)[0])) { html += `<div style="background:${light ? '#1d3546' : '#0d1c26'}"></div>`; continue; }
-      const b = bestAt(i, t); all.push({ ...b, t, i });
+      const b = bestAt(i, t), mar = marFuera(i); if (mar < 2) all.push({ ...b, t, i, mar }); else quita = true;
       html += `<div class="c" data-i="${i}" style="background:${scoreColor(b.s)}">${nf0(b.s)}</div>`;
     }
   }
   $('planGrid').innerHTML = html;
   all.sort((a, b) => b.s - a.s);
   const picks = []; for (const a of all) { if (picks.length >= 3) break; if (a.lat != null && picks.every(p => p.t.toDateString() !== a.t.toDateString())) picks.push(a); }
-  PLAN = { best: picks[0] || null, key: planKey() };
+  PLAN = { best: picks[0] || null, quita, key: planKey() };
   $('best').innerHTML = picks.length ? picks.map(p => { const w = wxAt(p.i, p.lat, p.lon); return `<button class="best" data-bi="${p.i}" data-lat="${p.lat}" data-lon="${p.lon}"><span class="s" style="background:${scoreColor(p.s)}">${nf0(p.s)}</span><span><b>${p.t.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · ${pad(p.t.getHours())}:00 · cerca de ${esc(near(p.lat, p.lon))}</b><i>Viento ${card(w.wd)} ${wsTxt(w.ws)} · ola fuera ${nf(w.hsOff)} m · marea ${nf(tideAt(p.t))} m</i></span></button>`; }).join('') : '<p class="note">No hay momentos permitidos con buena nota esta semana.</p>';
 }
 $('planGrid').addEventListener('click', e => { const i = e.target.dataset.i; if (i == null) return; S.ideal = true; save(); paintChecks(); closePanels(); setTime(WX.time[i]); });
@@ -1068,8 +1074,8 @@ function drawBest() {
   $('swLegal').setAttribute('aria-pressed', S.legal);
   const b = PLAN && PLAN.best;
   if (!WX.ok) { $('bestCard').innerHTML = 'Sin previsión: conecta y pulsa Actualizar.'; return; }
-  if (!b) { $('bestCard').innerHTML = `Mejor combinación relativa<b>No hay horas ${legalOn() ? 'permitidas ' : ''}con buena nota esta semana</b>`; return; }
-  $('bestCard').innerHTML = `Mejor combinación relativa · revisa el mar<b>${fday(b.t)} · ${pad(b.t.getHours())}:00–${pad(b.t.getHours() + 1)}:00</b>Nota ${nf0(b.s)} · cerca de ${esc(near(b.lat, b.lon))}`;
+  if (!b) { $('bestCard').innerHTML = `Mejor combinación relativa<b>No hay horas ${legalOn() ? 'permitidas ' : ''}con buena nota esta semana</b>${PLAN && PLAN.quita ? 'Se han descartado las horas con temporal en mar abierto' : ''}`; return; }
+  $('bestCard').innerHTML = `Mejor combinación relativa · revisa el mar<b>${fday(b.t)} · ${pad(b.t.getHours())}:00–${pad(b.t.getHours() + 1)}:00</b>Nota ${nf0(b.s)} · cerca de ${esc(near(b.lat, b.lon))}${b.mar ? '<br><span class="warnc">En mar abierto se espera mar o viento fuerte</span>' : ''}${PLAN.quita ? '<br>Se han descartado las horas con temporal en mar abierto' : ''}`;
   $('bestCard').onclick = () => { S.ideal = true; save(); paintChecks(); closePanels(); setTime(b.t); map.flyTo({ center: [b.lon, b.lat], zoom: 14 }); };
 }
 $('days').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; const d = new Date(midnight(new Date()).getTime() + b.dataset.k * 864e5); const q = +$('t').value; selDay = d; $('t').value = q; onTime(); });
